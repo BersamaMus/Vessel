@@ -27,10 +27,6 @@ Item {
     readonly property real cardWidth: cellWidth - gap
     // The thumbnail, then three lines: the title, the date and time left, the path.
     readonly property real cardHeight: Math.round(cardWidth * 9 / 16) + 70
-    // What was on screen, while the rows are being made again; and the sort, headings and
-    // filters the rows were last made with.
-    property var kept: null
-    property string picked: ""
 
     // What's listed, in the order shown.
     function playAll(shuffle) {
@@ -60,64 +56,6 @@ Item {
         return video >= 0 ? results.get(video).scrollLabel || "" : "";
     }
 
-    function picks() {
-        return [results.sort, results.group, results.length, results.progress, results.type, results.resolution].join("|");
-    }
-
-    // The rows are made again from scratch when the videos change (one added or deleted) or
-    // the window takes more or fewer columns, which would put the list back at the top. So
-    // the videos on screen are noted first, to scroll back to. Picking a sort, headings or a
-    // filter is different: the new list is meant to start at the top.
-    function remember() {
-        if (kept || list.atYBeginning || picks() !== picked)
-            return;
-        const shown = [];
-        for (const row of list.contentItem.children) {
-            // (Rows set aside for reuse are hidden; with another page on top, all of them are.)
-            if (row.first === undefined || (list.visible && !row.visible)
-                    || row.y + row.height <= list.contentY || row.y >= list.contentY + list.height)
-                continue;
-            for (const card of row.children) {
-                if (card.path)
-                    shown.push({ path: card.path, at: row.first + card.index, offset: list.contentY - row.y });
-            }
-        }
-        kept = shown.sort((a, b) => a.at - b.at);
-        Qt.callLater(page.putBack);
-    }
-
-    // Scrolls back to where one of those videos was on screen: the one that has moved least
-    // in the order, as one just watched may have gone to the front of "Recently watched".
-    function putBack() {
-        const shown = kept || [];
-        kept = null;
-        const paths = results.paths();
-        let best = null;
-        for (const video of shown) {
-            const now = paths.indexOf(video.path);
-            if (now >= 0 && (!best || Math.abs(now - video.at) < best.moved))
-                best = { now: now, moved: Math.abs(now - video.at), offset: video.offset };
-        }
-        if (!best)
-            return;
-        list.forceLayout();
-        const index = videoRows.rowOf(best.now);
-        list.positionViewAtIndex(index, ListView.Beginning);
-        const row = list.itemAtIndex(index);
-        if (row)
-            list.contentY = row.y + best.offset;
-        list.returnToBounds();
-    }
-
-    Component.onCompleted: picked = picks()
-
-    Connections {
-        target: videoRows
-        function onModelAboutToBeReset() {
-            page.remember();
-        }
-    }
-
     clip: true
     // The newest videos get their thumbnails first, as they're at the top.
     StackView.onActivated: VideoLibrary.prioritizeNewest()
@@ -129,8 +67,6 @@ Item {
         // Picking a sort or headings sets them here (which ends the bindings above). They're
         // kept for next time where they're picked, not whenever they change: as the page
         // opens one is put back before the other, and saving then would lose the other.
-        // What the rows are made with is noted once they've been made (see remember()).
-        onQueryChanged: Qt.callLater(() => page.picked = page.picks())
     }
 
     ColumnLayout {
@@ -327,6 +263,18 @@ Item {
 
             footer: Item { width: list.width; height: 32 }
         }
+    }
+
+    // The rows are made again when the videos change or the window takes more or fewer
+    // columns; the videos on screen stay there.
+    KeepPlace {
+        view: list
+        model: videoRows
+        picks: [results.sort, results.group, results.length, results.progress, results.type, results.resolution].join("|")
+        shownBy: row => Array.from(row.children).filter(card => card.path)
+                             .map(card => ({ key: card.path, at: row.first + card.index }))
+        indexNow: path => results.indexOf(path)
+        delegateFor: video => videoRows.rowOf(video)
     }
 
     DateScroller {

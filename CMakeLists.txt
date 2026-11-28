@@ -85,6 +85,7 @@ set(QML_FILES
     qml/NavRail.qml
     qml/VideosPage.qml
     qml/DateScroller.qml
+    qml/KeepPlace.qml
     qml/LibraryPage.qml
     qml/FolderPage.qml
     qml/SearchPage.qml

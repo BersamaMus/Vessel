@@ -46,6 +46,18 @@ GridView {
         }
     }
 
+    // A video added or deleted leaves the cards on screen where they are.
+    KeepPlace {
+        view: grid
+        model: grid.model
+        // A VideoQuery's sort and filters (a folder's own list has none).
+        picks: grid.model && grid.model.sort !== undefined
+               ? [grid.model.sort, grid.model.length, grid.model.progress, grid.model.type, grid.model.resolution].join("|")
+               : ""
+        shownBy: (cell, index) => [{ key: cell.children[0].path, at: index }]
+        indexNow: path => grid.model.indexOf(path)
+    }
+
     delegate: Item {
         id: cell
         required property var model

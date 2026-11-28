@@ -203,8 +203,8 @@ under the title put the videos under headings: **All** (none), **By date** (the 
 made) or **By folder**. It has the sort menu and filters below, and remembers the sort and the
 headings. Down its right-hand side, a scroller to drag (or click along) says where you are as
 you go: the month, while it's sorted by date ("October 2026"), or the first letter, year, length
-or size for the other sorts. On the PC, the Videos tab keeps your place when videos are added or
-removed, or the window is resized. The Library, folder pages and the External and Phone tabs' Videos
+or size for the other sorts. On the PC, these lists keep your place when videos are added or
+removed (and the Videos tab when the window is resized). The Library, folder pages and the External and Phone tabs' Videos
 view have it too (the Library's says what the folders are sorted by: the first letter of
 their names, the month, their running time and so on). On a phone it's a handle that comes out from the edge while you
 scroll. On the PC, the Videos, Library, Playlists and folder pages show four big cards to a row,

@@ -134,6 +134,15 @@ Item {
 
             SmoothWheel { flickable: grid }
 
+            // A change in the library leaves the folders on screen where they are.
+            KeepPlace {
+                view: grid
+                model: page.folders
+                picks: page.folders.sort
+                shownBy: (cell, index) => [{ key: cell.children[0].folder, at: index }]
+                indexNow: folder => page.folders.indexOf(folder)
+            }
+
             header: ColumnLayout {
                 width: grid.width
                 spacing: 0

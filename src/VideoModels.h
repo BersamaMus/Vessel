@@ -299,6 +299,8 @@ public:
 
     QString sort() const { return m_sort; }
     void setSort(const QString &sort);
+    // The row a folder is in; -1 if it isn't listed.
+    Q_INVOKABLE int indexOf(const QString &folder) const;
 
 signals:
     void countChanged();

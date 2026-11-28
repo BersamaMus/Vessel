@@ -800,6 +800,14 @@ void FolderModel::retotal()
     emit layoutChanged({}, QAbstractItemModel::VerticalSortHint);
 }
 
+int FolderModel::indexOf(const QString &folder) const
+{
+    for (int row = 0; row < m_entries.size(); ++row)
+        if (m_entries[row].folder == folder)
+            return row;
+    return -1;
+}
+
 void FolderModel::setSort(const QString &sort)
 {
     if (m_sort == sort)
