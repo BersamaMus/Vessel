@@ -303,6 +303,13 @@ Its data is in the app's own storage: `history.json`, `playlists.json` and `stat
 desktop's formats, `choices.json` (track choices and "Subtitles found" answers),
 `subtitle-timing.json`, and `subtitles.json` with the `subtitles` folder.
 
+## The window
+
+On Windows, Vessel opens maximized the first time, then the way you left it: maximized, or at
+the size and place it had (where Windows puts it if that monitor is gone). Full screen isn't
+remembered: Vessel comes back as it was before going full screen. It's kept in the settings
+file in the data folder, so a test copy (`VESSEL_DATA_DIR`) keeps its own.
+
 ## Updates
 
 Each time Vessel opens, on Windows and on Android, it asks GitHub whether a newer version is

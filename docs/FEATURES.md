@@ -61,6 +61,7 @@ files are served from the module root, so they use each other with no imports. *
 | Entry point, `--thumbnail-worker` and `--unregister` modes | [main.cpp](../src/main.cpp) `main()` |
 | Forcing Qt Quick onto OpenGL (needed by libmpv), `LC_NUMERIC=C` | `main()` |
 | One window per data folder: a second launch sends its file over `QLocalServer` | `main()` → `Main.qml` `openFromOutside()` |
+| The window: maximized on a first launch, then as it was last closed (not full screen) | `Main.qml` `restorePlacement()`, `rememberPlacement()`, `placementSaver`, `windowMaximized`/`windowX`… in `Settings` |
 | Moving data over from the old `BetterVideoPlayer` folder | `moveOldData()` in main.cpp |
 | "Open with" / Default apps registration (per user, in the registry) | [SystemIntegration.cpp](../src/SystemIntegration.cpp) |
 | Exe icon, version info | [src/app.rc.in](../src/app.rc.in), [icon/](../icon) (`make-icon.ps1` renders `LogoMark.qml` → `vessel.ico`) |

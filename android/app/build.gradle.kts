@@ -6,7 +6,7 @@ plugins {
 }
 
 // Windows and Android Vessel share one version, the one in CMakeLists.txt
-// (project(Vessel VERSION 1.6.0 ...)): they ship together in one GitHub release, and Jeti,
+// (project(Vessel VERSION X.Y.Z ...)): they ship together in one GitHub release, and Jeti,
 // the launcher, compares the installed versionName with that release's tag.
 val vesselVersion: String = Regex("""^project\(\S+\s+VERSION\s+([0-9.]+)""", RegexOption.MULTILINE)
     .find(rootProject.file("../CMakeLists.txt").readText())

@@ -36,6 +36,7 @@ ApplicationWindow {
     property bool closeConfirmed: false
 
     onClosing: close => {
+        rememberPlacement();
         if (watch.playing && !closeConfirmed) {
             close.accepted = false;
             closeDialog.open();
@@ -91,7 +92,7 @@ ApplicationWindow {
     // here, and the window comes to the front.
     function openFromOutside(path) {
         if (visibility === Window.Minimized)
-            showNormal();
+            visibility = settings.windowMaximized ? Window.Maximized : Window.Windowed;
         raise();
         requestActivate();
         if (path)
@@ -377,7 +378,8 @@ ApplicationWindow {
     height: 800
     minimumWidth: 720
     minimumHeight: 480
-    visible: true
+    // Shown once its remembered size and place are set (Component.onCompleted).
+    visible: false
     title: watch.mode !== "closed" && watch.title ? watch.title + " - Vessel" : "Vessel"
     color: Theme.background
 
@@ -416,6 +418,54 @@ ApplicationWindow {
         property string phoneView: "phones"
         // A JSON list (QSettings would turn a one-item list into a plain string).
         property string recentSearches: "[]"
+        // How the window was when Vessel last closed: maximized (as it first opens), or
+        // its size and place on screen (-1: wherever Windows puts it).
+        property bool windowMaximized: true
+        property int windowX: -1
+        property int windowY: -1
+        property int windowWidth: 1280
+        property int windowHeight: 800
+    }
+
+    // Remembers how the window is, a moment after it's moved, resized or maximized, so
+    // the next launch opens the same way. Full screen and minimized aren't remembered:
+    // Vessel comes back as it was before.
+    Timer {
+        id: placementSaver
+        interval: 500
+        onTriggered: window.rememberPlacement()
+    }
+    onXChanged: placementSaver.restart()
+    onYChanged: placementSaver.restart()
+    onWidthChanged: placementSaver.restart()
+    onHeightChanged: placementSaver.restart()
+    onVisibilityChanged: placementSaver.restart()
+
+    function rememberPlacement() {
+        if (visibility === Window.Windowed) {
+            settings.windowMaximized = false;
+            settings.windowX = x;
+            settings.windowY = y;
+            settings.windowWidth = width;
+            settings.windowHeight = height;
+        } else if (visibility === Window.Maximized) {
+            settings.windowMaximized = true;
+        }
+    }
+
+    // Sizes and places the still-hidden window as it was last closed, and shows it.
+    function restorePlacement() {
+        width = Math.max(minimumWidth, settings.windowWidth);
+        height = Math.max(minimumHeight, settings.windowHeight);
+        // Only back where it was if that's still on a screen (a monitor may be gone).
+        const cx = settings.windowX + width / 2, cy = settings.windowY + height / 2;
+        const onScreen = settings.windowX >= 0 && Qt.application.screens.some(
+            s => cx >= s.virtualX && cx < s.virtualX + s.width && cy >= s.virtualY && cy < s.virtualY + s.height);
+        if (onScreen) {
+            x = settings.windowX;
+            y = settings.windowY;
+        }
+        visibility = settings.windowMaximized ? Window.Maximized : Window.Windowed;
     }
 
     FileDialog {
@@ -1042,6 +1092,7 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
+        restorePlacement();
         if (startFile)
             play(startFile);
         if (settings.checkForUpdates)
