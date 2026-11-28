@@ -203,7 +203,8 @@ under the title put the videos under headings: **All** (none), **By date** (the 
 made) or **By folder**. It has the sort menu and filters below, and remembers the sort and the
 headings. Down its right-hand side, a scroller to drag (or click along) says where you are as
 you go: the month, while it's sorted by date ("October 2026"), or the first letter, year, length
-or size for the other sorts. The Library, folder pages and the External and Phone tabs' Videos
+or size for the other sorts. On the PC, the Videos tab keeps your place when videos are added or
+removed, or the window is resized. The Library, folder pages and the External and Phone tabs' Videos
 view have it too (the Library's says what the folders are sorted by: the first letter of
 their names, the month, their running time and so on). On a phone it's a handle that comes out from the edge while you
 scroll. On the PC, the Videos, Library, Playlists and folder pages show four big cards to a row,
@@ -272,7 +273,7 @@ the app's folder before it was renamed, the first time Vessel runs):
 
 - `thumbnails\`: JPEG thumbnails, named by a hash of path, size and modified time
 - `metadata.json`: durations, sizes and tagged years, and which files could not be thumbnailed
-- `history.json`: how far each video was watched (for Continue watching and resume)
+- `history.json`: how far each video was watched (for History and resume)
 - `playlists.json`: your playlists, each a name and its videos' keys in order
 - `settings.ini`: the volume, other settings, and recent searches
 

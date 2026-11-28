@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
 
 // Text for durations, sizes and dates, matching the desktop app's wording.
 
-// Seconds watched before a video counts as started (Continue watching, resume).
+// Seconds watched before a video counts as started (History, resume).
 const val MIN_PROGRESS = 10.0
 
 // 95% covers a film's end credits; short clips just need to reach the end.

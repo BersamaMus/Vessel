@@ -266,26 +266,6 @@ fun FolderCard(folder: Folder, modifier: Modifier = Modifier) {
     }
 }
 
-// A section title with optional extra buttons and an accent action on the right.
-@Composable
-fun ShelfHeader(
-    title: String,
-    modifier: Modifier = Modifier,
-    actionLabel: String? = null,
-    onAction: () -> Unit = {},
-    extras: @Composable RowScope.() -> Unit = {},
-) {
-    Row(
-        modifier.fillMaxWidth().padding(start = Metrics.pagePadding, end = 8.dp, top = 24.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, Modifier.weight(1f), color = Palette.textPrimary, fontSize = Metrics.sectionSize,
-             fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        extras()
-        if (actionLabel != null) TextAction(actionLabel, onAction)
-    }
-}
-
 @Composable
 fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     androidx.compose.material3.TextButton(onClick = onClick, modifier = modifier) {
@@ -366,14 +346,5 @@ fun LogoMark(size: Dp = 30.dp, tile: Color = Palette.accent, ink: Color = Palett
                 drawPath(hull, ink.copy(alpha = 0.72f))
             }
         }
-    }
-}
-
-// The mark, then the name.
-@Composable
-fun AppLogo(modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        LogoMark(28.dp)
-        Text("Vessel", color = Palette.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
     }
 }

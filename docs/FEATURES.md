@@ -86,11 +86,11 @@ files are served from the module root, so they use each other with no imports. *
 | Headings: All / By date (month made) / By folder | `VideoQuery::group`, `sectionOf()`, the grouping at the end of `find()`; pills: [ViewTabs.qml](../qml/ViewTabs.qml) |
 | Cards in rows, so a `ListView` can put headings between groups and still only make what's on screen | `VideoRows` in VideoModels.cpp; `VideoModel::get()`; the `ListView` in VideosPage.qml |
 | Four cards to a row (fewer under 260 px each), here and on VideoGrid, Library and Playlists | `columns` in VideosPage.qml, [VideoGrid.qml](../qml/VideoGrid.qml), LibraryPage.qml, PlaylistsPage.qml |
-| The date scroller: drag or click the bar, the month (or letter, year…) beside it while scrolling; also on folder pages, External/Phone's Videos view and the Library | [DateScroller.qml](../qml/DateScroller.qml); `VideosPage.labelAt()`, the one in [VideoGrid.qml](../qml/VideoGrid.qml) and LibraryPage.qml; `VideoQuery::scrollLabelOf()`, `VideoModel::scrollLabelOf()` and `FolderModel`'s `ScrollLabelRole` (role `scrollLabel`). The Videos tab keeps its place when the columns change: `VideosPage.arrange()`, `VideoRows::rowOf()` |
+| The date scroller: drag or click the bar, the month (or letter, year…) beside it while scrolling; also on folder pages, External/Phone's Videos view and the Library | [DateScroller.qml](../qml/DateScroller.qml); `VideosPage.labelAt()`, the one in [VideoGrid.qml](../qml/VideoGrid.qml) and LibraryPage.qml; `VideoQuery::scrollLabelOf()`, `VideoModel::scrollLabelOf()` and `FolderModel`'s `ScrollLabelRole` (role `scrollLabel`). The Videos tab keeps its place when videos are added or removed and when the columns change: `VideosPage.remember()` / `putBack()`, `VideoRows::rowOf()` |
 | Remembered sort and headings | `Main.videosSort` / `videosGroup` (`Settings`) |
 | Its thumbnails first (the newest videos) | `VideoLibrary::prioritizeNewest()`, `kNewestFirst` in `queueThumbnails()` |
 | Started but not finished (`kMinProgress` = 10 s), finished (95% or < 5 s left) | `isFinished()`; on a drive's page: `continueWatchingOn()` |
-| Cards / rows / folder cards | [VideoCard.qml](../qml/VideoCard.qml), [Shelf.qml](../qml/Shelf.qml), [ShelfHeader.qml](../qml/ShelfHeader.qml), [PickRow.qml](../qml/PickRow.qml), [FolderCard.qml](../qml/FolderCard.qml) |
+| Cards / rows / folder cards | [VideoCard.qml](../qml/VideoCard.qml), [Shelf.qml](../qml/Shelf.qml), [PickRow.qml](../qml/PickRow.qml), [FolderCard.qml](../qml/FolderCard.qml) |
 
 ### Library scanning (Videos and Library tabs)
 | What | Where |
@@ -254,7 +254,7 @@ in the app's files folder, written aside and swapped in (`data/JsonFile.kt`).
 |---|---|
 | Colours, radii (black surfaces, light purple accent `#C9A7FF`) | [Theme.qml](../qml/Theme.qml) (singleton) |
 | Icons (Material path data, drawn as shapes) | [Icons.js](../qml/Icons.js), [Icon.qml](../qml/Icon.qml), [IconButton.qml](../qml/IconButton.qml) |
-| Logo | [LogoMark.qml](../qml/LogoMark.qml), [AppLogo.qml](../qml/AppLogo.qml) |
+| Logo | [LogoMark.qml](../qml/LogoMark.qml) |
 | Menus, dialogs, fields, switches, buttons | `AppMenu`, `AppMenuItem`, `AppDialog`, `DialogButton`, `AppTextField`, `AppSwitch`, `TextAction`, `EmptyNote`, `SelectableText` |
 | Scrolling: drag-to-scroll pages, smooth wheel | [PageScroll.qml](../qml/PageScroll.qml), [SmoothWheel.qml](../qml/SmoothWheel.qml) |
 

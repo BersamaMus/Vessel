@@ -63,7 +63,6 @@ set(QML_FILES
     qml/Icon.qml
     qml/IconButton.qml
     qml/TextAction.qml
-    qml/AppLogo.qml
     qml/LogoMark.qml
     qml/AppMenu.qml
     qml/AppMenuItem.qml
@@ -83,7 +82,6 @@ set(QML_FILES
     qml/DialogButton.qml
     qml/AppDialog.qml
     qml/AppTextField.qml
-    qml/ShelfHeader.qml
     qml/NavRail.qml
     qml/VideosPage.qml
     qml/DateScroller.qml

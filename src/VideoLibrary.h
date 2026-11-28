@@ -139,9 +139,6 @@ class VideoLibrary : public QObject
 
     Q_PROPERTY(bool scanning READ scanning NOTIFY scanningChanged)
     Q_PROPERTY(int count READ count NOTIFY libraryReset)
-    Q_PROPERTY(int libraryCount READ libraryCount NOTIFY libraryReset)
-    // The user's Videos folder, what the Videos tab shows. Part of the library.
-    Q_PROPERTY(QString videosFolder READ videosFolder CONSTANT)
     // Background work, for progress bars: videos found so far by the scans in progress,
     // and thumbnails made out of those to make (both 0 when there are none to make).
     Q_PROPERTY(int videosFound READ videosFound NOTIFY progressChanged)
@@ -176,7 +173,6 @@ public:
     int thumbnailsTotal() const { return int(m_thumbBatch.size()); }
     int count() const { return m_videos.size(); }
     int libraryCount() const;
-    QString videosFolder() const { return m_videosFolder; }
     QVariantList drives() const;
     QVariantList phones() const;
     VideoModel *history() const { return m_historyModel; }
