@@ -39,6 +39,17 @@ class AppSettings(context: Context) {
     private val _checkForUpdates = MutableStateFlow(prefs.getBoolean("checkForUpdates", true))
     val checkForUpdates: StateFlow<Boolean> = _checkForUpdates
 
+    // The Videos tab's sort (a VideoSort's name; newest first to begin with) and headings (a
+    // VideoGroup's name), kept for next time as on the desktop.
+    private val _videosSort = MutableStateFlow(prefs.getString("videosSort", "Added")!!)
+    val videosSort: StateFlow<String> = _videosSort
+    private val _videosGroup = MutableStateFlow(prefs.getString("videosGroup", "None")!!)
+    val videosGroup: StateFlow<String> = _videosGroup
+
+    // The Library's order (a FolderSort's name), kept for next time as on the desktop.
+    private val _librarySort = MutableStateFlow(prefs.getString("librarySort", "Name")!!)
+    val librarySort: StateFlow<String> = _librarySort
+
     // Videos that needed mpv (ExoPlayer couldn't play them), or were switched to it by hand.
     private val mpvVideos = prefs.getStringSet("mpvVideos", emptySet())!!.toMutableSet()
 
@@ -104,6 +115,21 @@ class AppSettings(context: Context) {
     fun setSubtitleLimitReset(ms: Long) {
         _subtitleLimitReset.value = ms
         prefs.edit { putLong("subtitleLimitReset", ms) }
+    }
+
+    fun setVideosSort(name: String) {
+        _videosSort.value = name
+        prefs.edit { putString("videosSort", name) }
+    }
+
+    fun setLibrarySort(name: String) {
+        _librarySort.value = name
+        prefs.edit { putString("librarySort", name) }
+    }
+
+    fun setVideosGroup(name: String) {
+        _videosGroup.value = name
+        prefs.edit { putString("videosGroup", name) }
     }
 
     fun setSkipSeconds(seconds: Int) {

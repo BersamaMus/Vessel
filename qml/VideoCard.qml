@@ -10,6 +10,8 @@ AbstractButton {
     property string path
     property string title
     property string subtitle
+    // A third line, quieter, cut short in the middle: where the file is.
+    property string extraText
     property url thumbnail
     property string durationText
     property real progress: 0
@@ -159,6 +161,16 @@ AbstractButton {
             color: Theme.textSecondary
             font.pixelSize: 13
             elide: Text.ElideRight
+        }
+
+        Text {
+            visible: card.extraText !== ""
+            width: card.width
+            topPadding: 2
+            text: card.extraText
+            color: Theme.textTertiary
+            font.pixelSize: 12
+            elide: Text.ElideMiddle
         }
     }
 }

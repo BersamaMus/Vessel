@@ -38,6 +38,7 @@ object AppIcons {
     val arrowDown by lazy { icon("arrow_downward", "M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z") }
     val filter by lazy { icon("filter_list", "M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z") }
     val timer by lazy { icon("timer", "M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42C16.07 4.74 14.12 4 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z") }
+    val unfoldMore by lazy { icon("unfold_more", "M12 5.83L15.17 9l1.41-1.41L12 3 7.41 7.59 8.83 9 12 5.83zm0 12.34L8.83 15l-1.41 1.41L12 21l4.59-4.59L15.17 15 12 18.17z") }
     val check by lazy { icon("check", "M9 16.17L4.83 12l-1.42 1.42L9 19 21 7l-1.41-1.41z") }
     val skipPrevious by lazy { icon("skip_previous", "M6 6h2v12H6zm3.5 6l8.5 6V6z") }
     val skipNext by lazy { icon("skip_next", "M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z") }

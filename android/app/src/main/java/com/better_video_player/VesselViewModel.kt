@@ -66,7 +66,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import kotlin.random.Random
 
 // The library grouped for the pages: every video, its folders, and lookups.
 data class LibraryIndex(
@@ -167,27 +166,6 @@ class VesselViewModel(app: Application) : AndroidViewModel(app) {
         }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, LibraryIndex())
-
-    // --- Home's shelves --------------------------------------------------------
-    val continueWatching: StateFlow<List<Video>> = combine(index, history.entries) { index, seen ->
-        index.videos.filter { seen[it.key]?.started == true }
-            .sortedByDescending { seen[it.key]?.watchedAt ?: 0 }
-            .take(SHELF_SIZE)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    val recentlyAdded: StateFlow<List<Video>> = index
-        .map { it.videos.sortedByDescending { v -> v.addedMs }.take(SHELF_SIZE) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    // A shuffle that stays put until reshuffled.
-    private val pickSeed = MutableStateFlow(Random.nextInt())
-    val quickPicks: StateFlow<List<Video>> = combine(index, pickSeed) { index, seed ->
-        index.videos.sortedBy { (it.key.hashCode() xor seed) * 0x9E3779B1.toInt() }.take(QUICK_PICKS)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    fun reshuffleQuickPicks() {
-        pickSeed.value = Random.nextInt()
-    }
 
     // Everything watched that's still here, newest first.
     val watched: StateFlow<List<Pair<Video, Seen>>> = combine(index, history.entries) { index, seen ->
@@ -947,8 +925,6 @@ class VesselViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
-        const val SHELF_SIZE = 20
-        const val QUICK_PICKS = 16
         const val SUGGESTIONS = 12
         // Further out than this (10 minutes), it's not the timing that's wrong.
         const val MAX_SUBTITLE_DELAY_MS = 600_000L

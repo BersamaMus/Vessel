@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Video cards in columns that fill the width: a folder's videos, or every video on the
-// connected drives. A GridView only makes the cards on screen, so thousands stay quick.
+// Video cards, four big ones to a row (as on the Videos tab; fewer in a narrow window, so
+// none is under 260 pixels): a folder's videos, or every video on the connected drives. A GridView only makes the cards on screen, so thousands stay quick.
 // Anything above the cards (sections, folders) goes in `header`.
 GridView {
     id: grid
@@ -14,7 +14,7 @@ GridView {
     readonly property real gap: 16
     // Cells are a card plus the gap after it, and start at the page padding.
     readonly property real gridWidth: width - 2 * Theme.pagePadding + gap
-    readonly property int columns: Math.max(1, Math.floor(gridWidth / (220 + gap)))
+    readonly property int columns: Math.max(1, Math.min(4, Math.floor(gridWidth / (260 + gap))))
     readonly property real cardWidth: Math.floor(gridWidth / columns) - gap
 
     SmoothWheel { flickable: grid }
@@ -24,9 +24,27 @@ GridView {
     // made again, so scrolling through thousands doesn't stutter.
     reuseItems: true
     cellWidth: Math.floor(gridWidth / columns)
-    cellHeight: Math.round(cardWidth * 9 / 16) + 52 + gap
+    cellHeight: Math.round(cardWidth * 9 / 16) + 52 + 32
     boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.vertical: ScrollBar {}
+
+    // Down the right-hand side: a scroller that says where you are (the month, the letter…)
+    // as you go. Over the grid rather than in it, so it stays put as the cards scroll.
+    DateScroller {
+        parent: grid
+        flickable: grid
+        x: grid.width - width - 2
+        y: 4
+        height: grid.height - 8
+        // The first card at `y`, a little further down if a heading or folders are there.
+        labelAt: y => {
+            for (let dy = 4; dy < 400; dy += 40) {
+                const cell = grid.itemAt(Theme.pagePadding + 10, y + dy);
+                if (cell && cell.model !== undefined)
+                    return cell.model.scrollLabel || "";
+            }
+            return "";
+        }
+    }
 
     delegate: Item {
         id: cell

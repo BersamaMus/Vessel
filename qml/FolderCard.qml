@@ -10,6 +10,8 @@ AbstractButton {
     property string folder
     property string name
     property string countText
+    // A third line, quieter, cut short in the middle: where the folder is.
+    property string extraText
     property url thumbnail
     // The cover is still being made.
     property bool loading: false
@@ -113,6 +115,16 @@ AbstractButton {
             color: Theme.textSecondary
             font.pixelSize: 13
             elide: Text.ElideRight
+        }
+
+        Text {
+            visible: card.extraText !== ""
+            width: card.width
+            topPadding: 2
+            text: card.extraText
+            color: Theme.textTertiary
+            font.pixelSize: 12
+            elide: Text.ElideMiddle
         }
     }
 }

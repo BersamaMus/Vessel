@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// A list row: a thumbnail, the title and details. Used for Quick picks and
-// the watch page's Up next list.
+// A list row: a thumbnail, the title and details. Used for History, search
+// results, playlists, and the watch page's Up next list.
 AbstractButton {
     id: row
 

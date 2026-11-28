@@ -169,14 +169,14 @@ fun SearchScreen(vm: VesselViewModel, bottomPadding: Dp, onBack: () -> Unit) {
 
 // Everything watched that's still here, newest first, under the day it was watched.
 @Composable
-fun HistoryScreen(vm: VesselViewModel, bottomPadding: Dp, onBack: () -> Unit) {
+fun HistoryScreen(vm: VesselViewModel, bottomPadding: Dp) {
     val watched by vm.watched.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     val groups = remember(watched) { watched.groupBy { dayHeading(it.second.watchedAt) } }
 
     Column(Modifier.fillMaxSize()) {
-        TitleBar("History", countText(watched.size, "video", "videos"), list.canScrollBackward, onBack = onBack) {
+        TitleBar("History", countText(watched.size, "video", "videos"), list.canScrollBackward) {
             IconBtn(AppIcons.barChart, onClick = LocalAppActions.current::openStats, contentDescription = "Your stats")
             if (watched.isNotEmpty()) TextAction("Clear", { confirmClear = true })
         }
@@ -205,8 +205,7 @@ fun HistoryScreen(vm: VesselViewModel, bottomPadding: Dp, onBack: () -> Unit) {
             onDismissRequest = { confirmClear = false },
             containerColor = Palette.dialog,
             title = { Text("Clear history?") },
-            text = { Text("Every video's progress is forgotten, and Continue watching is emptied. Your videos stay where they are, " +
-                          "and so do your stats.") },
+            text = { Text("Every video's progress is forgotten. Your videos stay where they are, and so do your stats.") },
             confirmButton = { TextAction("Clear", { vm.clearHistory(); confirmClear = false }) },
             dismissButton = { TextAction("Cancel", { confirmClear = false }) },
         )
@@ -214,7 +213,7 @@ fun HistoryScreen(vm: VesselViewModel, bottomPadding: Dp, onBack: () -> Unit) {
 }
 
 @Composable
-fun SettingsScreen(vm: VesselViewModel, bottomPadding: Dp, onOpenHistory: () -> Unit) {
+fun SettingsScreen(vm: VesselViewModel, bottomPadding: Dp) {
     val index by vm.index.collectAsStateWithLifecycle()
     val scanning by vm.library.scanning.collectAsStateWithLifecycle()
     val skip by vm.settings.skipSeconds.collectAsStateWithLifecycle()
@@ -285,9 +284,7 @@ fun SettingsScreen(vm: VesselViewModel, bottomPadding: Dp, onOpenHistory: () -> 
 
             SubtitleSettings(vm)
 
-            SectionTitle("History")
-            LinkRow(AppIcons.history, "Watch history", onOpenHistory)
-            Spacer(Modifier.height(8.dp))
+            SectionTitle("Stats")
             LinkRow(AppIcons.barChart, "Your stats", LocalAppActions.current::openStats)
 
             SectionTitle("Updates")

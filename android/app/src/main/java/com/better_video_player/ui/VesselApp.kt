@@ -68,7 +68,6 @@ import com.better_video_player.ui.player.WatchState
 import com.better_video_player.ui.screens.AccessScreen
 import com.better_video_player.ui.screens.FolderScreen
 import com.better_video_player.ui.screens.HistoryScreen
-import com.better_video_player.ui.screens.HomeScreen
 import com.better_video_player.ui.screens.LibraryScreen
 import com.better_video_player.ui.screens.SearchScreen
 import com.better_video_player.ui.screens.SettingsScreen
@@ -85,10 +84,10 @@ import kotlinx.coroutines.launch
 
 // The tabs along the bottom (the desktop app's side rail).
 enum class Tab(val label: String, val icon: ImageVector) {
-    Home("Home", AppIcons.home),
     Videos("Videos", AppIcons.movie),
     Library("Library", AppIcons.library),
     Playlists("Playlists", AppIcons.playlistPlay),
+    History("History", AppIcons.history),
     Settings("Settings", AppIcons.settings),
 }
 
@@ -96,7 +95,6 @@ enum class Tab(val label: String, val icon: ImageVector) {
 sealed interface Route {
     data class Folder(val key: String) : Route
     data object Search : Route
-    data object History : Route
     data class Playlist(val id: String) : Route
     data object Stats : Route
 }
@@ -108,7 +106,7 @@ fun VesselApp(vm: VesselViewModel) {
     val access = rememberVideoAccess(vm)
     val watch = remember { WatchState() }
     val scope = rememberCoroutineScope()
-    var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    var tab by rememberSaveable { mutableStateOf(Tab.Videos) }
     val stacks = remember { Tab.entries.associateWith { mutableStateListOf<Route>() } }
     val pages = rememberSaveableStateHolder()
     val seen by vm.history.entries.collectAsStateWithLifecycle()
@@ -138,7 +136,6 @@ fun VesselApp(vm: VesselViewModel) {
             }
             override fun openFolder(key: String) = push(Route.Folder(key))
             override fun openSearch() = push(Route.Search)
-            override fun openHistory() = push(Route.History)
             override fun openPlaylist(id: String) = push(Route.Playlist(id))
             override fun openStats() = push(Route.Stats)
             override fun saveToPlaylist(video: Video) {
@@ -147,11 +144,11 @@ fun VesselApp(vm: VesselViewModel) {
         }
     }
 
-    // Back: the page on top of the tab, then Home. (The player's own Back handlers come later
+    // Back: the page on top of the tab, then Videos. (The player's own Back handlers come later
     // in composition, so they go first while it's open.)
-    BackHandler(enabled = stacks.getValue(tab).isNotEmpty() || tab != Tab.Home) {
+    BackHandler(enabled = stacks.getValue(tab).isNotEmpty() || tab != Tab.Videos) {
         val stack = stacks.getValue(tab)
-        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) else tab = Tab.Home
+        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) else tab = Tab.Videos
     }
 
     CompositionLocalProvider(LocalAppActions provides actions, LocalSeen provides seen) {
@@ -168,15 +165,14 @@ fun VesselApp(vm: VesselViewModel) {
                         pages.SaveableStateProvider("${tab.name}/${stack.size}") {
                             when (route) {
                                 null -> when (tab) {
-                                    Tab.Home -> HomeScreen(vm, bottomPadding, onSeeAllFolders = { tab = Tab.Library })
                                     Tab.Videos -> VideosScreen(vm, bottomPadding)
                                     Tab.Library -> LibraryScreen(vm, bottomPadding)
                                     Tab.Playlists -> PlaylistsScreen(vm, bottomPadding)
-                                    Tab.Settings -> SettingsScreen(vm, bottomPadding, onOpenHistory = { push(Route.History) })
+                                    Tab.History -> HistoryScreen(vm, bottomPadding)
+                                    Tab.Settings -> SettingsScreen(vm, bottomPadding)
                                 }
                                 is Route.Folder -> FolderScreen(vm, route.key, bottomPadding, back)
                                 Route.Search -> SearchScreen(vm, bottomPadding, back)
-                                Route.History -> HistoryScreen(vm, bottomPadding, back)
                                 is Route.Playlist -> PlaylistScreen(vm, route.id, bottomPadding, back)
                                 Route.Stats -> StatsScreen(vm, bottomPadding, back)
                             }

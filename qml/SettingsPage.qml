@@ -123,8 +123,7 @@ Item {
                 text: qsTr("Library")
             }
             Note {
-                text: qsTr("Vessel finds the videos on this computer's own drives by itself, leaving out Windows', apps' and code's folders. They're all in the Library; the Videos tab shows just your Videos folder (%1).")
-                      .arg(page.nativePath(VideoLibrary.videosFolder))
+                text: qsTr("Vessel finds the videos on this computer's own drives by itself, leaving out Windows', apps' and code's folders. They're all on the Videos tab, newest first, and folder by folder in the Library.")
             }
 
             RowLayout {

@@ -152,9 +152,6 @@ class VideoLibrary : public QObject
     // Connected phones, the same, plus ready: false (and no path) for one that's locked or
     // only charging, whose videos can't be seen yet.
     Q_PROPERTY(QVariantList phones READ phones NOTIFY drivesChanged)
-    Q_PROPERTY(VideoModel *continueWatching READ continueWatching CONSTANT)
-    Q_PROPERTY(VideoModel *recentlyAdded READ recentlyAdded CONSTANT)
-    Q_PROPERTY(VideoModel *quickPicks READ quickPicks CONSTANT)
     // Every folder in the library with videos in it (not counting its sub-folders').
     Q_PROPERTY(FolderModel *folders READ folders CONSTANT)
     // Every video watched (finished or not) that's here now, most recent first; its detail
@@ -182,12 +179,9 @@ public:
     QString videosFolder() const { return m_videosFolder; }
     QVariantList drives() const;
     QVariantList phones() const;
-    VideoModel *continueWatching() const { return m_continueWatching; }
     VideoModel *history() const { return m_historyModel; }
     bool phonePlaying() const { return m_phonePlaying; }
     void setPhonePlaying(bool playing);
-    VideoModel *recentlyAdded() const { return m_recentlyAdded; }
-    VideoModel *quickPicks() const { return m_quickPicks; }
     FolderModel *folders() const { return m_folders; }
     PlaylistModel *playlists() const { return m_playlistModel; }
     int playlistRevision() const { return m_playlistRevision; }
@@ -195,7 +189,6 @@ public:
 
     // Looks for new and removed videos; rescanFinished() reports what changed.
     Q_INVOKABLE void rescan();
-    Q_INVOKABLE void reshuffleQuickPicks();
 
     // Models for browsing one folder.
     Q_INVOKABLE VideoModel *videosIn(const QString &folder);
@@ -215,6 +208,8 @@ public:
     Q_INVOKABLE QVariantMap thumbnailProgressIn(const QString &folder) const;
     // Makes the thumbnails for a folder's videos next: the one the user is looking at.
     Q_INVOKABLE void prioritize(const QString &folder);
+    // Back to the usual order (the newest videos first), for the Videos tab.
+    Q_INVOKABLE void prioritizeNewest();
     // Whether the video's thumbnail is still to be made (it's showing a placeholder for now).
     bool thumbnailPending(const QString &path) const { return m_thumbPending.contains(path); }
     Q_INVOKABLE int videoCountIn(const QString &folder) const;
@@ -476,7 +471,6 @@ private:
     mutable QList<int> m_titleRanks;   // see titleRanks(); empty until first asked for
     QHash<QString, int> m_byPath;
     QHash<QString, int> m_byKey;   // video key -> index, for playlists
-    quint32 m_pickSeed = 0;
 
     QHash<QString, VideoMeta> m_metadata;   // by cache key
     QSet<QString> m_thumbFiles;             // cache keys with a thumbnail file on disk
@@ -508,10 +502,7 @@ private:
     bool m_pollingPhones = false;
     QList<Phones::Phone> m_phones;   // connected, ready or not
     Thumbnailer *m_thumbnailer = nullptr;
-    VideoModel *m_continueWatching = nullptr;
     VideoModel *m_historyModel = nullptr;
-    VideoModel *m_recentlyAdded = nullptr;
-    VideoModel *m_quickPicks = nullptr;
     FolderModel *m_folders = nullptr;
     PlaylistModel *m_playlistModel = nullptr;
     QList<QPointer<VideoModel>> m_playlistVideoModels;   // also refreshed as playlists change

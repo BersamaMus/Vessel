@@ -85,7 +85,9 @@ set(QML_FILES
     qml/AppTextField.qml
     qml/ShelfHeader.qml
     qml/NavRail.qml
-    qml/HomePage.qml
+    qml/VideosPage.qml
+    qml/DateScroller.qml
+    qml/LibraryPage.qml
     qml/FolderPage.qml
     qml/SearchPage.qml
     qml/HistoryPage.qml

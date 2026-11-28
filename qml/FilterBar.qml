@@ -11,6 +11,9 @@ Flow {
     readonly property bool filtered: query.length !== "" || query.progress !== ""
                                      || query.type !== "" || query.resolution !== ""
 
+    // A sort picked from the menu, for a page that remembers it.
+    signal sortChosen(string value)
+
     function clearFilters() {
         query.length = "";
         query.progress = "";
@@ -31,7 +34,10 @@ Flow {
             { value: "duration", label: qsTr("Longest first") },
             { value: "size", label: qsTr("Largest first") },
         ])
-        onChosen: value => bar.query.sort = value
+        onChosen: value => {
+            bar.query.sort = value;
+            bar.sortChosen(value);
+        }
     }
 
     // A gap between the sort and the filters.

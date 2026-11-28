@@ -57,4 +57,7 @@ data class Folder(
     // The newest video's thumbnail stands for the folder.
     val cover: Video get() = videos.maxBy { it.addedMs }
     val newestMs: Long get() = videos.maxOf { it.addedMs }
+    // All its videos' running time (those whose length the phone knows).
+    val durationMs: Long get() = videos.sumOf { it.durationMs.coerceAtLeast(0) }
+    val size: Long get() = videos.sumOf { it.size }
 }

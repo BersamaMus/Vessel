@@ -14,15 +14,11 @@ Item {
 
     // An absolute path, or "" for the whole library.
     property string folder: ""
-    // A tab's own page, under the tab's name: "videos" (the Videos folder) or "library" (every
-    // folder with videos in it, on the computer's own drives); "" for any other folder.
-    property string tab: ""
-    readonly property string tabTitle: tab === "videos" ? qsTr("Videos") : tab === "library" ? qsTr("Library") : ""
 
     readonly property var app: ApplicationWindow.window
-    readonly property var subfolders: tab === "library" ? VideoLibrary.folders : VideoLibrary.foldersIn(folder)
+    readonly property var subfolders: VideoLibrary.foldersIn(folder)
     readonly property var videos: VideoLibrary.videosIn(folder)
-    // A drive's own page leads with what was being watched on it (drive videos stay off Home).
+    // A drive's own page leads with what was being watched on it (drive videos stay off the Videos tab).
     readonly property var started: VideoLibrary.isDrive(folder) ? VideoLibrary.continueWatchingOn(folder) : null
     // Whether there are sub-folders, so the Folders view is offered. While a drive is still
     // being looked through they can turn up after the page has opened; it then waits until
@@ -43,7 +39,7 @@ Item {
     // everything in the folder and the folders inside it.
     function playAll(shuffle) {
         const paths = flat ? results.paths() : VideoLibrary.videoPathsIn(folder);
-        app.playAll(paths, tabTitle || VideoLibrary.folderName(folder), shuffle);
+        app.playAll(paths, VideoLibrary.folderName(folder), shuffle);
     }
 
     clip: true
@@ -93,7 +89,7 @@ Item {
                     spacing: 0
 
                     PageTitle {
-                        title: page.tabTitle || VideoLibrary.folderName(page.folder)
+                        title: VideoLibrary.folderName(page.folder)
                         subtitle: page.videoCount === 1 ? qsTr("1 video") : qsTr("%1 videos").arg(page.videoCount)
                     }
                     WorkProgress {
@@ -130,14 +126,10 @@ Item {
                     onClicked: page.app.ejectDrive(page.folder)
                 }
                 IconButton {
-                    visible: page.tab === ""
                     Layout.alignment: Qt.AlignTop
                     iconName: "search"
                     tip: qsTr("Search (Ctrl+F)")
                     onClicked: page.app.openSearch()
-                }
-                AppActions {
-                    visible: page.tab !== ""
                 }
             }
 
@@ -181,11 +173,7 @@ Item {
                     visible: !page.hasFolders && page.videoCount === 0 && !VideoLibrary.scanning
                     Layout.topMargin: 12
                     iconName: "folder"
-                    text: page.tab === "library" ? qsTr("No videos found on this computer.")
-                        : page.tab === "videos" ? qsTr("No videos in your Videos folder. Videos elsewhere on this computer are in the Library.")
-                        : qsTr("No videos in this folder.")
-                    actionText: page.tab === "library" ? qsTr("Rescan") : page.tab === "videos" ? qsTr("Open Library") : ""
-                    onActionTriggered: page.tab === "library" ? page.app.rescanLibrary() : page.app.showLibrary()
+                    text: qsTr("No videos in this folder.")
                 }
 
                 // A drive's page leads with this in the Folders view (or, on a drive with no
@@ -255,7 +243,7 @@ Item {
                             required property var model
                             width: grid.cardWidth
                             name: model.name
-                            countText: model.countText
+                            countText: [model.countText, model.durationText].filter(part => part).join("  •  ")
                             folder: model.folder
                             thumbnail: model.thumbnail
                             loading: model.thumbnailPending

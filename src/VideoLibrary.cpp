@@ -44,7 +44,8 @@ Q_LOGGING_CATEGORY(lcPerf, "vessel.perf", QtWarningMsg)
 namespace {
 
 constexpr int kShelfSize = 20;
-constexpr int kQuickPicks = 16;
+// How many of the newest videos get their thumbnails before the rest.
+constexpr int kNewestFirst = 60;
 
 QString prettyTitle(const QString &baseName)
 {
@@ -698,7 +699,6 @@ VideoLibrary::VideoLibrary(QObject *parent)
     // VESSEL_DATA_DIR points a test copy at its own settings, history and cache.
     , m_dataDir(qEnvironmentVariable("VESSEL_DATA_DIR",
                                      QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)))
-    , m_pickSeed(QRandomGenerator::global()->generate())
 {
     QDir().mkpath(m_dataDir + QStringLiteral("/thumbnails"));
     loadState();
@@ -736,9 +736,6 @@ VideoLibrary::VideoLibrary(QObject *parent)
         settings.remove(QStringLiteral("library/folders"));
     }
 
-    // Home's shelves are about the library, not whatever drive is plugged in.
-    m_continueWatching = new VideoModel(this, [this] { return startedIn(QString()); }, this);
-
     m_historyModel = new HistoryModel(this, [this] {
         QList<int> rows;
         for (int i = 0; i < m_videos.size(); ++i)
@@ -746,29 +743,6 @@ VideoLibrary::VideoLibrary(QObject *parent)
                 rows.append(i);
         std::sort(rows.begin(), rows.end(), [this](int a, int b) { return m_videos[a].watchedAt > m_videos[b].watchedAt; });
         return rows;
-    }, this);
-
-    m_recentlyAdded = new VideoModel(this, [this] {
-        QList<int> rows;
-        for (int i = 0; i < m_videos.size(); ++i)
-            if (!m_videos[i].external)
-                rows.append(i);
-        std::stable_sort(rows.begin(), rows.end(), [this](int a, int b) {
-            return m_videos[a].added > m_videos[b].added;
-        });
-        return rows.mid(0, kShelfSize);
-    }, this);
-
-    m_quickPicks = new VideoModel(this, [this] {
-        // A shuffle that stays put when drives come and go, until reshuffled.
-        QList<int> rows;
-        for (int i = 0; i < m_videos.size(); ++i)
-            if (!m_videos[i].external)
-                rows.append(i);
-        std::sort(rows.begin(), rows.end(), [this](int a, int b) {
-            return qHash(m_videos[a].path, m_pickSeed) < qHash(m_videos[b].path, m_pickSeed);
-        });
-        return rows.mid(0, kQuickPicks);
     }, this);
 
     m_folders = new FolderModel(this, QString(), FolderModel::VideoFolders, this);
@@ -1445,7 +1419,8 @@ void VideoLibrary::queueThumbnails()
 {
     m_thumbnailer->clear();
 
-    // The folder being looked at first, then what's on the Home page, then everything else.
+    // The folder being looked at first, then the newest videos (the top of the Videos tab),
+    // then everything else.
     // In the folder, what's on screen first: its own videos, then a cover for each
     // sub-folder (their first video), then the rest of the sub-folders.
     QList<int> order;
@@ -1470,9 +1445,16 @@ void VideoLibrary::queueThumbnails()
         order += covers;
         order += deeper;
     }
-    for (VideoModel *model : {m_continueWatching, m_recentlyAdded, m_quickPicks})
-        for (int row = 0; row < model->rowCount(); ++row)
-            order.append(m_byPath.value(model->pathAt(row)));
+    {
+        QList<int> newest;
+        for (int i = 0; i < m_videos.size(); ++i)
+            if (!m_videos[i].external)
+                newest.append(i);
+        const qsizetype first = qMin<qsizetype>(kNewestFirst, newest.size());
+        std::partial_sort(newest.begin(), newest.begin() + first, newest.end(),
+                          [this](int a, int b) { return m_videos[a].added > m_videos[b].added; });
+        order += newest.mid(0, first);
+    }
     for (int i = 0; i < m_videos.size(); ++i)
         order.append(i);
 
@@ -1538,6 +1520,16 @@ void VideoLibrary::prioritize(const QString &folder)
         queueThumbnails();
 }
 
+void VideoLibrary::prioritizeNewest()
+{
+    if (!m_hasPriority)
+        return;
+    m_hasPriority = false;
+    m_priorityFolder.clear();
+    if (!m_thumbPending.isEmpty())
+        queueThumbnails();
+}
+
 QVariantMap VideoLibrary::thumbnailProgressIn(const QString &folder) const
 {
     const QString prefix = withSlash(folder);
@@ -1583,8 +1575,10 @@ void VideoLibrary::onThumbnailFinished(const QString &path, bool ok, double dura
 
 void VideoLibrary::refreshContinueWatching()
 {
-    m_continueWatching->refresh();
     m_historyModel->refresh();
+    // The Library's "Recently watched" order.
+    if (m_folders)
+        m_folders->retotal();
     for (const auto &model : std::as_const(m_driveContinueModels))
         if (model)
             model->refresh();
@@ -1592,10 +1586,10 @@ void VideoLibrary::refreshContinueWatching()
 
 void VideoLibrary::refreshModels()
 {
-    refreshContinueWatching();
-    m_recentlyAdded->refresh();
-    m_quickPicks->refresh();
+    // The folders first: until then they point into the list of videos from before, which
+    // the recount below would show (and might read past the end of).
     m_folders->refresh();
+    refreshContinueWatching();
     for (const auto &model : std::as_const(m_folderVideoModels))
         if (model)
             model->refresh();
@@ -1603,12 +1597,6 @@ void VideoLibrary::refreshModels()
         if (model)
             model->refresh();
     refreshPlaylists();
-}
-
-void VideoLibrary::reshuffleQuickPicks()
-{
-    m_pickSeed = QRandomGenerator::global()->generate();
-    m_quickPicks->refresh();
 }
 
 VideoModel *VideoLibrary::videosIn(const QString &folder)

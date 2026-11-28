@@ -12,7 +12,7 @@ Item {
     readonly property real gap: 16
     // Cells are a card plus the gap after it, and start at the page padding (as FolderPage).
     readonly property real gridWidth: width - 2 * Theme.pagePadding + gap
-    readonly property int columns: Math.max(1, Math.floor(gridWidth / (220 + gap)))
+    readonly property int columns: Math.max(1, Math.min(4, Math.floor(gridWidth / (260 + gap))))
     readonly property real cardWidth: Math.floor(gridWidth / columns) - gap
 
     clip: true
@@ -61,7 +61,7 @@ Item {
             Layout.fillHeight: true
             clip: true
             cellWidth: Math.floor(page.gridWidth / page.columns)
-            cellHeight: Math.round(page.cardWidth * 9 / 16) + 60 + page.gap
+            cellHeight: Math.round(page.cardWidth * 9 / 16) + 60 + 32
             model: page.playlists
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}

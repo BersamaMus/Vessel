@@ -12,7 +12,7 @@ update this file in the same commit.
 ```
 main.cpp ── QQmlApplicationEngine ── Main.qml (window)
                                        ├─ NavRail            tabs on the left
-                                       ├─ StackView          the pages (HomePage, FolderPage, ...)
+                                       ├─ StackView          the pages (VideosPage, FolderPage, ...)
                                        ├─ WatchView          the player, laid over the pages
                                        ├─ menus + dialogs    right-click menus, rename/move/delete, playlists
                                        └─ toast              notices at the bottom left (with Undo)
@@ -69,30 +69,35 @@ files are served from the module root, so they use each other with no imports. *
 ### Navigation and pages
 | What | Where |
 |---|---|
-| Tabs (0 Home, 1 Videos, 2 Library, 3 Playlists, 4 External, 5 Phone, 6 Settings) | [NavRail.qml](../qml/NavRail.qml), `Main.showTab()` |
+| Tabs (0 Videos, 1 Library, 2 Playlists, 3 History, 4 External, 5 Phone, 6 Settings, 7 Stats) | [NavRail.qml](../qml/NavRail.qml), `Main.showTab()` |
 | Page stack, the `Component`s for each page, Back (Esc / Alt+Left / mouse back) | [Main.qml](../qml/Main.qml) `StackView`, `goBack()` |
-| Top-right buttons (History, Search, Open, More) | [AppActions.qml](../qml/AppActions.qml) |
+| Top-right buttons (Search, Open, More) | [AppActions.qml](../qml/AppActions.qml) |
 | Pinned page header, title | [PageBar.qml](../qml/PageBar.qml), [PageTitle.qml](../qml/PageTitle.qml) |
 | Notices with Undo ("toast") | `Main.toast()` and the `Rectangle` beneath it in Main.qml |
 | Drag & drop of videos and subtitle files onto the window | `DropArea` in Main.qml |
 | Ctrl+O / Ctrl+F | `Shortcut`s in Main.qml, `openFileDialog()`, `openSearch()` |
 | "Close Vessel?" while playing | `closeDialog` in Main.qml |
 
-### Home
+### Videos tab (where Vessel opens)
 | What | Where |
 |---|---|
-| Page layout: Continue watching, Quick picks, History (`VideoLibrary::history`), Recently added, Folders | [HomePage.qml](../qml/HomePage.qml) |
-| Continue watching (started but not finished, `kMinProgress` = 10 s) | `VideoLibrary::continueWatching`, `refreshContinueWatching()`, `isFinished()` (95% or < 5 s left) |
-| Quick picks (random, reshuffled on demand) | `VideoLibrary::quickPicks`, `reshuffleQuickPicks()` (`m_pickSeed`) |
-| Recently added (by file creation time = when it was copied in) | `VideoLibrary::recentlyAdded`, `fileVideo()` |
-| Rows of cards / list rows | [Shelf.qml](../qml/Shelf.qml), [ShelfHeader.qml](../qml/ShelfHeader.qml), [VideoCard.qml](../qml/VideoCard.qml), [PickRow.qml](../qml/PickRow.qml), [FolderCard.qml](../qml/FolderCard.qml) |
+| Every video on the computer's own drives, newest first; Play all / Shuffle | [VideosPage.qml](../qml/VideosPage.qml) (a `VideoQuery` over `""`) |
+| Each card: date made, time left (all of it if not started; "Watched"), file path | `VideoModel` roles `dateText` (`VideoInfo::added`: file creation time = when it was copied in, `fileVideo()`), `timeLeft`, `filePath`; `VideoCard.extraText` |
+| Headings: All / By date (month made) / By folder | `VideoQuery::group`, `sectionOf()`, the grouping at the end of `find()`; pills: [ViewTabs.qml](../qml/ViewTabs.qml) |
+| Cards in rows, so a `ListView` can put headings between groups and still only make what's on screen | `VideoRows` in VideoModels.cpp; `VideoModel::get()`; the `ListView` in VideosPage.qml |
+| Four cards to a row (fewer under 260 px each), here and on VideoGrid, Library and Playlists | `columns` in VideosPage.qml, [VideoGrid.qml](../qml/VideoGrid.qml), LibraryPage.qml, PlaylistsPage.qml |
+| The date scroller: drag or click the bar, the month (or letter, year…) beside it while scrolling; also on folder pages, External/Phone's Videos view and the Library | [DateScroller.qml](../qml/DateScroller.qml); `VideosPage.labelAt()`, the one in [VideoGrid.qml](../qml/VideoGrid.qml) and LibraryPage.qml; `VideoQuery::scrollLabelOf()`, `VideoModel::scrollLabelOf()` and `FolderModel`'s `ScrollLabelRole` (role `scrollLabel`). The Videos tab keeps its place when the columns change: `VideosPage.arrange()`, `VideoRows::rowOf()` |
+| Remembered sort and headings | `Main.videosSort` / `videosGroup` (`Settings`) |
+| Its thumbnails first (the newest videos) | `VideoLibrary::prioritizeNewest()`, `kNewestFirst` in `queueThumbnails()` |
+| Started but not finished (`kMinProgress` = 10 s), finished (95% or < 5 s left) | `isFinished()`; on a drive's page: `continueWatchingOn()` |
+| Cards / rows / folder cards | [VideoCard.qml](../qml/VideoCard.qml), [Shelf.qml](../qml/Shelf.qml), [ShelfHeader.qml](../qml/ShelfHeader.qml), [PickRow.qml](../qml/PickRow.qml), [FolderCard.qml](../qml/FolderCard.qml) |
 
 ### Library scanning (Videos and Library tabs)
 | What | Where |
 |---|---|
-| Videos tab = Videos folder, Library tab = everything | `videosPage` / `libraryPage` in Main.qml, both [FolderPage.qml](../qml/FolderPage.qml) |
+| Library tab: every folder with videos of its own, with count, total running time and path; sorted by name, newest, last watched, most videos, longest runtime or size (`FolderModel::sort`, `sortEntries()`, re-sorted by `retotal()`; `Main.librarySort`) | [LibraryPage.qml](../qml/LibraryPage.qml); `VideoLibrary::folders` (`FolderModel`, `VideoFolders` mode; roles `durationText`, `location`; `retotal()` as lengths come in) |
 | Folder page: sub-folders, videos in a virtualised `GridView`, Play all / Shuffle | FolderPage.qml (`playAll()`), [VideoGrid.qml](../qml/VideoGrid.qml), `Main.playFolder()` |
-| Folders / Videos views (remembered; also Drives / Videos on External, Phones / Videos on Phone) | [ViewTabs.qml](../qml/ViewTabs.qml); `FolderPage.flat` / `hasFolders`, `DevicePage.listing` (shared by External and Phone); `Main.folderView` / `externalView` / `phoneView` |
+| A folder's Folders / Videos views (remembered; also Drives / Videos on External, Phones / Videos on Phone) | [ViewTabs.qml](../qml/ViewTabs.qml); `FolderPage.flat` / `hasFolders`, `DevicePage.listing` (shared by External and Phone); `Main.folderView` / `externalView` / `phoneView` |
 | Walking a drive or folder (runs on a worker thread) | `scanFolder()`, `listFolder()` (one `FindFirstFileExW` listing per folder) in VideoLibrary.cpp |
 | Last scan's list, shown at launch while the drive is scanned again (read off the UI thread; no thumbnails until the scan finds a video again) | `saveScanList()` / `loadScanList()` (`scans/<drive>.json`, checked against the drive's id), `updateLibrarySources()`, `VideoInfo::unconfirmed` |
 | Keeping that list up to date (saved at most every 30 s after a folder change, on its own thread) | `scanListChanged()`, `saveScanLists()`, `m_scanSaver` |
@@ -159,7 +164,7 @@ Almost all of it is [WatchView.qml](../qml/WatchView.qml), sectioned with `// --
 ### Watch history
 | What | Where |
 |---|---|
-| History page grouped by day | [HistoryPage.qml](../qml/HistoryPage.qml), `HistoryModel` in VideoModels.cpp |
+| History tab (index 3), a list of rows grouped by day; in a wide window, the side panel at the right (Your stats summary, Clear history) | [HistoryPage.qml](../qml/HistoryPage.qml), `HistoryModel` in VideoModels.cpp |
 | Mark watched / unwatched, remove, clear all, Undo | `setWatched()`, `historyEntry()` / `restoreHistory()`, `clearHistory()`, `editHistory()`; menu items in Main.qml |
 
 ### Watch stats
@@ -227,7 +232,7 @@ in the app's files folder, written aside and swapped in (`data/JsonFile.kt`).
 
 | What | Where |
 |---|---|
-| Tabs (Home, Videos, Library, Playlists, Settings), pages on top of them, the video menu, the Undo note | `ui/VesselApp.kt` (`Tab`, `Route`, `VideoMenu`, `ToastHost`); `VesselViewModel.toast()` |
+| Tabs (Videos, Library, Playlists, History, Settings), pages on top of them, the video menu, the Undo note | `ui/VesselApp.kt` (`Tab`, `Route`, `VideoMenu`, `ToastHost`); `VesselViewModel.toast()` |
 | Engines: ExoPlayer and mpv behind one interface | `engine/VideoEngine.kt`, `engine/ExoEngine.kt`, `engine/MpvEngine.kt` |
 | The picture: aspect, fill, rotate (`Picture`) | mpv: `MpvEngine.setPicture()`; ExoPlayer: `pictureFrame()` in `ui/player/VideoSurface.kt` (a TextureView `PlayerView`, `res/layout/player_texture_view.xml`, while turned or filled); the Picture page in `ui/player/PlayerSettingsSheet.kt`; `VesselViewModel.picture` |
 | Subtitle look | `AppSettings.subtitleStyle`; mpv: `MpvEngine.setSubtitleStyle()`; ExoPlayer: `ExoSubtitles()` in VideoSurface.kt (its own SubtitleView, so subtitles stay upright); Settings > Subtitles in `ui/screens/OtherScreens.kt` (`SubtitleSettings`) |
@@ -238,7 +243,8 @@ in the app's files folder, written aside and swapped in (`data/JsonFile.kt`).
 | Playlists | `data/Playlists.kt` (`playlists.json`, the desktop's format); `ui/screens/PlaylistScreens.kt` (tab, playlist page, Save to playlist sheet, rename/delete); `playAll(..., start)` |
 | Filters and Release year sort | `ui/screens/Filters.kt` (`VideoFilter`, `lengthOf()`, `progressOf()`, `resolutionOf()`); `VideoSort` in `ui/screens/LibraryScreens.kt`; `Video.year` from `yearIn()` in `data/Text.kt` or MediaStore's YEAR |
 | Search: recent searches, sort and filters | `SearchScreen` in OtherScreens.kt; `AppSettings.recentSearches` |
-| Home's History shelf | `ui/screens/HomeScreen.kt` |
+| Videos tab: every video, newest first, with date added, time left and path; All / By date / By folder headings (remembered with the sort) | `VideosScreen`, `VideoGroup`, `sectionsOf()`, `timeLeftText()` in `ui/screens/LibraryScreens.kt`; `AppSettings.videosSort` / `videosGroup`; `VideoCard(extra = …)` in `ui/Components.kt`; the scroller's handle: `ui/screens/DateScroller.kt`, its label from `scrollLabelOf()` (also on `FolderScreen`, and on `LibraryScreen` by its folder sort) |
+| Library tab: folders with count, total running time and path, and its sort (`FolderSort`, `AppSettings.librarySort`) | `LibraryScreen` in LibraryScreens.kt; `FolderCard` in Components.kt; `Folder.durationMs`, `totalTimeText()` in `data/Text.kt` |
 | Watch stats | `data/WatchStats.kt` (`stats.json`, the desktop's format; `summary()`); counted in `countWatchTime()` / `saveProgress()`; `ui/screens/StatsScreen.kt` |
 | Rename, Move, Delete (with Android's consent dialogs) | `data/VideoFiles.kt` (MediaStore; `FileOutcome`); `ui/FileActions.kt` (`rememberFileRunner()`, the dialogs); `renameVideo()`, `moveVideo()`, `deleteVideo()`, `relocate()` in the view model |
 | Subtitle timing | see Subtitles and audio tracks above |

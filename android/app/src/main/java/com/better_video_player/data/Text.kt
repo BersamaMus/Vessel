@@ -27,6 +27,18 @@ fun formatTime(seconds: Double): String {
 
 fun durationText(ms: Long): String = if (ms > 0) formatTime(ms / 1000.0) else ""
 
+// A running time in words, to the minute: "3 h 20 min", "45 min" ("" for none).
+fun totalTimeText(ms: Long): String {
+    if (ms <= 0) return ""
+    val minutes = (ms / 60_000.0).roundToInt()
+    return when {
+        minutes < 1 -> "Under a minute"
+        minutes < 60 -> "$minutes min"
+        minutes % 60 == 0 -> "${minutes / 60} h"
+        else -> "${minutes / 60} h ${minutes % 60} min"
+    }
+}
+
 fun remainingText(position: Double, duration: Double): String {
     val minutes = ((duration - position) / 60).roundToInt()
     return when {

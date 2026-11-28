@@ -59,6 +59,7 @@ import com.better_video_player.data.Seen
 import com.better_video_player.data.Video
 import com.better_video_player.data.countText
 import com.better_video_player.data.durationText
+import com.better_video_player.data.totalTimeText
 
 // What any page can ask of the app, as the desktop pages call into Main.qml.
 interface AppActions {
@@ -67,7 +68,6 @@ interface AppActions {
     fun showVideoMenu(video: Video)
     fun openFolder(key: String)
     fun openSearch()
-    fun openHistory()
     fun openPlaylist(id: String)
     fun openStats()
     // The "Save to playlist" sheet, for `video`.
@@ -171,7 +171,7 @@ private fun BoxScope.ThumbOverlay(video: Video, seen: Seen?, big: Boolean, showD
 // A 16:9 thumbnail with the title underneath, and a progress line for videos that were started.
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun VideoCard(video: Video, subtitle: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+fun VideoCard(video: Video, subtitle: String, modifier: Modifier = Modifier, extra: String = "", onClick: (() -> Unit)? = null) {
     val actions = LocalAppActions.current
     val seen = LocalSeen.current[video.key]
     Column(
@@ -185,11 +185,15 @@ fun VideoCard(video: Video, subtitle: String, modifier: Modifier = Modifier, onC
              maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
         if (subtitle.isNotEmpty())
             Text(subtitle, color = Palette.textSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                 modifier = Modifier.padding(top = 2.dp, bottom = if (extra.isEmpty()) 4.dp else 0.dp))
+        // A quieter line, cut short in the middle so both ends show: where the file is.
+        if (extra.isNotEmpty())
+            Text(extra, color = Palette.textTertiary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.MiddleEllipsis,
                  modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
     }
 }
 
-// A list row: a thumbnail, the title and details. Quick picks, history, and the queue.
+// A list row: a thumbnail, the title and details. Search, history, playlists and the queue.
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun VideoRow(
@@ -231,7 +235,8 @@ fun VideoRow(
     }
 }
 
-// A folder shown as a small stack of thumbnails, with its name and size.
+// A folder shown as a small stack of thumbnails, with its name, how many videos it has and how
+// long they run altogether, and where it is.
 @Composable
 fun FolderCard(folder: Folder, modifier: Modifier = Modifier) {
     val actions = LocalAppActions.current
@@ -252,7 +257,11 @@ fun FolderCard(folder: Folder, modifier: Modifier = Modifier) {
         Spacer(Modifier.height(8.dp))
         Text(folder.name, color = Palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
              maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(countText(folder.videos.size, "video", "videos"), color = Palette.textSecondary, fontSize = 13.sp,
+        Text(listOf(countText(folder.videos.size, "video", "videos"), totalTimeText(folder.durationMs))
+                 .filter { it.isNotEmpty() }.joinToString("  •  "),
+             color = Palette.textSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+             modifier = Modifier.padding(top = 2.dp))
+        Text(folder.location, color = Palette.textTertiary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.MiddleEllipsis,
              modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
     }
 }

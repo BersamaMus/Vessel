@@ -5,7 +5,7 @@ already on your PC, your drives and your phone into a library: no accounts, no
 ads, and it works offline.
 
 <p>
-  <img src="docs/img/windows-home.png" alt="Vessel on Windows, showing Continue watching and Quick picks, with the tabs down the side">
+  <img src="docs/img/windows-videos.png" alt="Vessel on Windows: the Videos tab, every video newest first with its date, time left and path, and the tabs down the side">
 </p>
 <p>
   <img src="docs/img/windows-watch.png" width="49%" alt="Vessel's watch page, with the video, its details and the rest of the folder up next">
@@ -77,8 +77,8 @@ For testing and profiling:
 
 - `VESSEL_DATA_DIR=<folder>` points the app at its own settings, history and thumbnail cache, so a
   test copy can't touch your real ones.
-- `VESSEL_LIBRARY_DIR=<folder>` makes that one folder the whole library (and the Videos folder),
-  instead of the computer's drives: for a test copy, or screenshots with demo videos.
+- `VESSEL_LIBRARY_DIR=<folder>` makes that one folder the whole library, instead of the
+  computer's drives: for a test copy, or screenshots with demo videos.
 - `QT_LOGGING_RULES=vessel.perf.debug=true` logs how long scans and library updates take.
 
 ### Installer and Android
@@ -196,8 +196,21 @@ The app scans the computer's own drives (C: and any other built-in drive) in the
 It skips Windows' and apps' folders (`Windows`, `Program Files`, `ProgramData`, `AppData`,
 dot-folders, the recycle bin), code projects (a folder with `.git`, `package.json`,
 `CMakeLists.txt` and the like), games' files (`steamapps`) and empty files, such as unfinished
-downloads. The side rail has two views of the result: **Videos** is your Videos folder, and
-**Library** is every folder on those drives that holds videos. New and removed videos show up by
+downloads. The side rail has two views of the result. **Videos**, where Vessel opens, is every
+video on those drives in one grid, newest first; each card shows the title, the date the file
+was made, how much is left to watch (all of it, for one not started) and the file's path. Pills
+under the title put the videos under headings: **All** (none), **By date** (the month each was
+made) or **By folder**. It has the sort menu and filters below, and remembers the sort and the
+headings. Down its right-hand side, a scroller to drag (or click along) says where you are as
+you go: the month, while it's sorted by date ("October 2026"), or the first letter, year, length
+or size for the other sorts. The Library, folder pages and the External and Phone tabs' Videos
+view have it too (the Library's says what the folders are sorted by: the first letter of
+their names, the month, their running time and so on). On a phone it's a handle that comes out from the edge while you
+scroll. On the PC, the Videos, Library, Playlists and folder pages show four big cards to a row,
+fewer only in a narrow window; the phone shows two. **Library** is every folder on those drives that holds videos; each card
+shows how many videos it has, how long they run altogether and where it is. Its sort (remembered)
+puts them by Name, Recently added, Recently watched, Most videos, Longest total runtime or
+Largest first. New and removed videos show up by
 themselves; only the folder that changed is looked at again. For each video, a headless libmpv instance grabs a frame 20% in
 and reads the duration, size in pixels and any release-date tag. All are cached, and so is
 the list of videos each drive's last scan found: later launches show the library straight away
@@ -207,18 +220,21 @@ Background work shows as it happens. A ring at the bottom of the side rail spins
 and drives are scanned, then fills as thumbnails are made (hover it for counts). Drive cards and
 folder pages show "Making thumbnails • 124 of 830" for their own videos, and cards waiting for a
 thumbnail pulse. The folder you're looking at is done first: its own videos, then a cover for
-each sub-folder, then the rest.
+each sub-folder, then the rest. Otherwise the newest videos (the top of the Videos tab) go first.
 
-Every Library and folder page with sub-folders has two views, picked with the pills under the
-title: **Folders** (the sub-folders, then the folder's own videos) and **Videos** (every video in
-the folder and its sub-folders in one grid). The choice is remembered for all folder pages. The
+A folder's page with sub-folders has two views, picked with the pills under the title:
+**Folders** (the sub-folders, then the folder's own videos) and **Videos** (every video in the
+folder and its sub-folders in one grid). The choice is remembered for all folder pages. The
 External and Phone tabs have the same switch: **Drives** / **Phones** (the cards) or **Videos**
-(every video on the connected drives, or phones). The Videos view has a **sort** menu (Name,
+(every video on the connected drives, or phones). **History**, its own tab under Playlists, lists
+everything you've watched as rows (not a grid), newest first under the day it was watched, with
+how much is left of each. In a wide window a panel at the right sums up Your stats (today, the
+last 7 days, your streak, videos finished) and has **Clear history**. The Videos tab and view have a **sort** menu (Name,
 Recently added, Recently watched, Release year, Longest first, Largest first) and **filters**
 (Length, Progress, Type, Resolution). The release year comes from the file name ("Speed (1994)", "Ne Zha 2019 1080p"), or
 failing that from the file's tags.
 
-**Search** (the magnifier on Home and Library, or Ctrl+F) looks through the library and connected
+**Search** (the magnifier at the top right of each tab, or Ctrl+F) looks through the library and connected
 drives by title and folder name, ignoring case, accents and punctuation. Titles that start with
 what you typed come first, then titles that contain it, then videos whose title and folders
 contain every word ("house season 2"). It has the same sort and filters, and remembers your
@@ -226,7 +242,7 @@ last few searches.
 
 ## Watch stats
 
-**Your stats** (the Stats tab, or Your stats on the History page, where Back returns to the
+**Your stats** (the Stats tab, or Your stats on the History tab, where Back returns to
 History) shows how long you've spent
 watching: today, the last 7 days and all time, your streak of days in a row, videos played and
 watched to the end, and your biggest day. Bar charts show the last 30 days, the hours of the day
@@ -239,7 +255,7 @@ stats be; Reset stats starts them over.
 ## Playlists
 
 The **Playlists** tab lists the playlists you've made, the most recently added to first. Save a
-video to one from anywhere: right-click it (on Home, in a folder, in Search, History, or the
+video to one from anywhere: right-click it (on the Videos tab, in a folder, in Search, History, or the
 watch page's side list) and choose **Save to playlist…**, or use **Save** beside the title on the
 watch page (also in the player's More menu, for full screen). The dialog ticks the playlists the
 video is in; ticking or unticking one saves it there and then, and a new playlist can be made
@@ -265,7 +281,8 @@ Delete `metadata.json` and `thumbnails\` to rebuild the thumbnails.
 ## On Android
 
 The Android app has the same features, laid out for a phone (the tabs are along the bottom:
-Home, Videos, Library, Playlists, Settings). Where they work differently:
+Videos, Library, Playlists, History, Settings). Videos has the same pills for headings, and its cards say
+when the video was added to the phone. Where they work differently:
 
 - **The player's settings** (the gear on the video) hold what the desktop's controls bar and
   More menu do: speed, audio track, subtitles (with **Timing**), **Picture** (Fill the screen,
@@ -295,7 +312,7 @@ Home, Videos, Library, Playlists, Settings). Where they work differently:
 - **Filters and sort:** the Videos tab, folder pages and Search have the filter button (Length,
   Progress, Type, Resolution) and the sort menu with Release year. Search keeps your last few
   searches.
-- **Stats:** **Your stats** on the History page, or in Settings. Tap a bar for its time.
+- **Stats:** **Your stats** on the History tab, or in Settings. Tap a bar for its time.
 - **Undo:** removing from history, clearing it, marking watched or unwatched, removing a video
   from a playlist and deleting a playlist each show a note with **Undo** at the bottom.
 
@@ -344,6 +361,8 @@ card says so. Windows only, for now.
     draws through mpv's OpenGL render API. Qt Quick is forced onto OpenGL in `main.cpp`.
   - `VideoLibrary` (QML singleton): scanning, the metadata cache, watch history, playlists, and the models.
   - `VideoModel` / `FolderModel`: list models for shelves, folder pages and folder cards.
+  - `VideoRows`: a `VideoQuery`'s videos in rows of cards, so the Videos tab's `ListView` can put
+    headings between groups (a `GridView` can't).
   - `PlaylistModel`: the playlists (Playlists tab); `VideoLibrary` keeps them and saves `playlists.json`.
   - `PhoneDevices`: phones over USB (Windows Portable Devices / MTP), and the `mtp://` stream.
   - `VideoQuery`: a `VideoModel` created in QML, with search text, sort and filter properties
@@ -353,7 +372,7 @@ card says so. Windows only, for now.
     stdin/stdout. A file that crashes the decoder only takes its worker down (the file is then
     remembered as unreadable), one taking over 45 s is killed, and workers exit when the queue
     is empty so their memory goes too. If workers can't start, it falls back to threads.
-- **QML** (`qml/`): `Main` (window, navigation), `HomePage`, `FolderPage`, `WatchView` (the player layer), and
+- **QML** (`qml/`): `Main` (window, navigation), `VideosPage`, `LibraryPage`, `FolderPage`, `WatchView` (the player layer), and
   components (`Shelf`, `VideoCard`, `FolderCard`, `PickRow`, `NavRail`, ...). Colours and radii
   live in `Theme.qml`. Icons are Material Icons (Apache 2.0) path data in `Icons.js`, drawn with
   `QtQuick.Shapes` so they take any colour. Lists that can hold thousands of videos (folder

@@ -25,12 +25,18 @@ ApplicationWindow {
     property alias subtitleLanguage: settings.subtitleLanguage
     // When OpenSubtitles' daily downloads come back, once they've run out (see SubtitleSearch).
     property alias subtitleLimitReset: settings.subtitleLimitReset
-    // What the Library and folder pages list: "folders" (sub-folders, then the folder's own
-    // videos) or "videos" (every video in one grid). External and Phone have their own:
-    // "drives" / "phones" (the cards) or "videos".
+    // What a folder's page lists: "folders" (sub-folders, then the folder's own videos) or
+    // "videos" (every video in one grid). External and Phone have their own: "drives" /
+    // "phones" (the cards) or "videos".
     property alias folderView: settings.folderView
     property alias externalView: settings.externalView
     property alias phoneView: settings.phoneView
+    // The Videos tab's sort (see VideoQuery: "added" is newest first) and headings ("" for
+    // none, "date" or "folder").
+    property alias videosSort: settings.videosSort
+    property alias videosGroup: settings.videosGroup
+    // The Library's order (see FolderModel::sort).
+    property alias librarySort: settings.librarySort
     readonly property bool isFullScreen: visibility === Window.FullScreen
     // Set once the user has confirmed closing while a video plays.
     property bool closeConfirmed: false
@@ -141,15 +147,11 @@ ApplicationWindow {
         settings.recentSearches = JSON.stringify(recentSearches.filter(s => s !== text));
     }
 
-    // 0 Home, 1 Videos, 2 Library, 3 Playlists, 4 External, 5 Phone, 6 Settings, 7 Stats, as in the rail.
+    // 0 Videos, 1 Library, 2 Playlists, 3 History, 4 External, 5 Phone, 6 Settings, 7 Stats, as in the rail.
     function showTab(index) {
         rail.currentIndex = index;
-        contentStack.replace(null, [homePage, videosPage, libraryPage, playlistsPage, externalPage, phonePage,
+        contentStack.replace(null, [videosPage, libraryPage, playlistsPage, historyPage, externalPage, phonePage,
                                     settingsPage, statsPage][index]);
-    }
-
-    function showLibrary() {
-        showTab(2);
     }
 
     // A drive's (or phone's) videos, from the "connected" notice, or one of its folders.
@@ -175,14 +177,10 @@ ApplicationWindow {
     }
 
 
-    function openHistory() {
-        openOnce(historyPage, "history");
-    }
-
-    // From the History page it opens on top of it, so Back goes back there; from
-    // anywhere else it's the Stats tab.
+    // From the History tab (or a page opened on a tab) it opens on top, so Back goes back
+    // there; from anywhere else it's the Stats tab.
     function openStats() {
-        if (contentStack.depth > 1) {
+        if (contentStack.depth > 1 || rail.currentIndex === 3) {
             openOnce(statsPage, "stats");
             return;
         }
@@ -416,6 +414,11 @@ ApplicationWindow {
         property string folderView: "folders"
         property string externalView: "drives"
         property string phoneView: "phones"
+        property string videosSort: "added"
+        property string videosGroup: ""
+        property string librarySort: "name"
+        // The Library's order, put back as soon as the settings have been read.
+        Component.onCompleted: VideoLibrary.folders.sort = librarySort
         // A JSON list (QSettings would turn a one-item list into a plain string).
         property string recentSearches: "[]"
         // How the window was when Vessel last closed: maximized (as it first opens), or
@@ -529,7 +532,7 @@ ApplicationWindow {
             id: contentStack
             Layout.fillWidth: true
             Layout.fillHeight: true
-            initialItem: homePage
+            initialItem: videosPage
 
             component Fade: Transition {
                 NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180 }
@@ -547,21 +550,12 @@ ApplicationWindow {
     }
 
     Component {
-        id: homePage
-        HomePage {}
-    }
-    Component {
         id: videosPage
-        FolderPage {
-            tab: "videos"
-            folder: VideoLibrary.videosFolder
-        }
+        VideosPage {}
     }
     Component {
         id: libraryPage
-        FolderPage {
-            tab: "library"
-        }
+        LibraryPage {}
     }
     Component {
         id: playlistsPage
