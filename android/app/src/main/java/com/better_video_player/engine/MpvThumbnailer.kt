@@ -18,6 +18,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,7 +33,7 @@ import java.io.File
 import java.security.MessageDigest
 
 // Thumbnails for the videos Android can't make one for (formats its decoders don't handle:
-// old AVI codecs, WMV...), made by mpv in ThumbnailService's own process, as the desktop app
+// old AVI codecs, WMV...) or only a black one (see Thumbnails), made by mpv in ThumbnailService's own process, as the desktop app
 // makes them in worker processes. A file that crashes the decoder, or hangs it (the process is
 // ended after 30 seconds), is remembered as unreadable and the next video gets a fresh process.
 // The process is ended too after 30 seconds with nothing to do, so its memory goes.
@@ -60,6 +61,8 @@ class MpvThumbnailer(context: Context, private val scope: CoroutineScope) {
     // The answer to the request in progress: null when the process died.
     private var pending: CompletableDeferred<Pair<Boolean, Long>?>? = null
     private var idleJob: Job? = null
+    // The app is done with thumbnails: no process is to be left behind.
+    @Volatile private var released = false
 
     private val replies = Messenger(Handler(Looper.getMainLooper()) { msg ->
         when (msg.what) {
@@ -99,6 +102,8 @@ class MpvThumbnailer(context: Context, private val scope: CoroutineScope) {
     fun hasFailed(video: Video) = synchronized(failed) { keyOf(video) in failed }
 
     // The thumbnail file, made now if needed; null if mpv couldn't read the video either.
+    // A grab once started is seen through, even if the card that asked has scrolled away: the
+    // process answers in turn, so a reply left behind would be taken for the next video's.
     suspend fun thumbnail(video: Video): File? {
         val key = keyOf(video)
         val target = File(dir, "$key.jpg")
@@ -106,13 +111,25 @@ class MpvThumbnailer(context: Context, private val scope: CoroutineScope) {
         if (hasFailed(video)) return null
         return mutex.withLock {
             if (target.exists()) target
-            else withContext(Dispatchers.Main) { request(video, key, target) }
+            else withContext(NonCancellable + Dispatchers.Main) { request(video, key, target) }
         }
     }
 
     private suspend fun request(video: Video, key: String, target: File): File? {
         idleJob?.cancel()
-        val result = connect()?.let { svc ->
+        val svc = connect()
+        if (released) {
+            endProcess()
+            return null
+        }
+        // Only a file that reached the process can be blamed for what happens next: one that
+        // couldn't be handed over is tried again another time.
+        if (svc == null) {
+            Log.w(TAG, "Couldn't start the thumbnail process for ${video.fileName}")
+            return null
+        }
+        var sent = false
+        val result = run {
             val answer = CompletableDeferred<Pair<Boolean, Long>?>()
             pending = answer
             val msg = Message.obtain(null, ThumbnailService.GRAB).apply {
@@ -124,6 +141,7 @@ class MpvThumbnailer(context: Context, private val scope: CoroutineScope) {
             }
             try {
                 svc.send(msg)
+                sent = true
                 withTimeoutOrNull(GRAB_TIMEOUT_MS) { answer.await() }.also {
                     // Hung on this file (mpv's own 20 s limit didn't help): end the process.
                     if (it == null && !answer.isCompleted) {
@@ -137,12 +155,17 @@ class MpvThumbnailer(context: Context, private val scope: CoroutineScope) {
                 pending = null
             }
         }
+        if (!sent) {
+            disconnect()
+            return null
+        }
         val (ok, duration) = result ?: (false to 0L)
         if (result == null) Log.w(TAG, "Thumbnail process gave out on ${video.fileName}")
         if (!ok) synchronized(failed) { failed += key }
-        if (duration > 0) _durations.update { it + (key to duration) }
+        // Only where MediaStore doesn't know it: each one noted rebuilds the library's list.
+        if (duration > 0 && video.durationMs <= 0) _durations.update { it + (key to duration) }
         scope.launch(Dispatchers.IO) { saveMeta() }
-        scheduleRelease()
+        if (released) endProcess() else scheduleRelease()
         return target.takeIf { ok && it.exists() }
     }
 
@@ -213,6 +236,7 @@ class MpvThumbnailer(context: Context, private val scope: CoroutineScope) {
     }
 
     fun release() {
+        released = true
         main.post { if (service != null) endProcess() }
     }
 

@@ -19,6 +19,7 @@ object Palette {
     val accentText = Color(0xFF1E0B3D)            // text and icons on the accent
     val accentSoft = accent.copy(alpha = 0.18f)   // selected tabs, soft buttons
     val error = Color(0xFFF05252)
+    val boost = Color(0xFFF97316)                 // volume past 100%
     val pressed = Color(0x26FFFFFF)
     val textPrimary = Color(0xFFFFFFFF)
     val textSecondary = Color(0xFFADADAD)

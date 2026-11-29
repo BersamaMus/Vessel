@@ -94,8 +94,9 @@ interface VideoEngine {
     fun setSubtitleStyle(style: SubtitleStyle) {}
     // The picture's shape, crop and turn. mpv does it itself; for ExoPlayer, VideoSurface does.
     fun setPicture(picture: Picture) {}
-    // Louder than the phone's own maximum: 100 (as is) to 200 percent.
-    fun setVolumeBoost(percent: Int)
+    // Vessel's own volume, on top of the phone's: 0 to 200 percent, where 100 is the video's
+    // sound as it is and more amplifies it.
+    fun setVolume(percent: Int)
     fun release()
 }
 

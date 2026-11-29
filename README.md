@@ -291,11 +291,17 @@ when the video was added to the phone. Where they work differently:
   are also under the title on the watch page. Dragging the seek bar (or swiping the video
   sideways in full screen) shows the frame there: the keyframe nearest it, so quick rather than
   exact. A video only mpv can play shows just the time.
-- **Volume:** the phone's volume keys. Past the phone's maximum, Volume up boosts the sound to
-  200% in 10% steps ("Volume boost 150%"), and Volume down takes the boost off before the
-  phone's own volume. Holding a key steps the boost a few times a second; the boost starts
-  only with a fresh press of Volume up once the phone is at its maximum. The boost lasts until
-  Vessel is closed.
+- **Volume:** Vessel has its own level on top of the phone's, as on the desktop: the speaker
+  button on the video opens a slider from 0 to 200% (orange past 100%, where the sound is
+  amplified), and with it open the speaker mutes. The phone's volume keys work as usual; past
+  the phone's maximum, Volume up raises Vessel's level in 10% steps, on into the boost
+  ("Volume boost 150%"), and Volume down takes a boost off before the phone's own volume.
+  Holding a key steps a few times a second; this starts only with a fresh press of Volume up
+  once the phone is at its maximum. Muted, that press only unmutes, to no more than 100%.
+  The level is remembered up to 100%; a boost lasts until Vessel is closed.
+- **Thumbnails** are Android's own. Where it can't make one, or makes a black one (it takes a
+  frame near the start, where episodes often fade in), Vessel makes its own from 20% in, as on
+  the desktop.
 - **Remembered tracks:** the audio track and subtitle picked for a video (one of its own, a file
   added to it, or Off) are picked again next time, with either engine.
 - **Subtitles found:** Android doesn't let an app read subtitle files beside videos, so Vessel

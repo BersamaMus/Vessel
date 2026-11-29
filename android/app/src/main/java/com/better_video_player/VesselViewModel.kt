@@ -45,6 +45,7 @@ import com.better_video_player.engine.TrackType
 import com.better_video_player.engine.VideoEngine
 import com.better_video_player.playback.PlaybackService
 import com.better_video_player.playback.SessionPlayer
+import com.better_video_player.ui.player.MAX_VOLUME
 import android.content.ComponentName
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -340,7 +341,7 @@ class VesselViewModel(app: Application) : AndroidViewModel(app) {
             // The audio track and subtitle picked last time, once its tracks are known.
             pendingChoice = choices.get(video.key)
             engine.setPicture(_picture.value)
-            engine.setVolumeBoost(_volumeBoost.value)
+            engine.setVolume(audibleVolume)
         } finally {
             switching = false
         }
@@ -486,22 +487,51 @@ class VesselViewModel(app: Application) : AndroidViewModel(app) {
         player.setPicture(picture)
     }
 
-    // Louder than the phone's maximum, from the volume keys (see MainActivity): 100 to 200
-    // percent. For this run of the app only, so it can't surprise anyone the next time.
-    private val _volumeBoost = MutableStateFlow(100)
-    val volumeBoost: StateFlow<Int> = _volumeBoost
+    // Vessel's own volume, on top of the phone's, as the desktop has: 0 to 200 percent, set
+    // with the slider on the video (or past the phone's maximum, the volume keys). Kept for
+    // next time only up to 100: a boost lasts for this run of the app, so it can't surprise
+    // anyone later.
+    private val _volume = MutableStateFlow(settings.volume.value.coerceIn(0, 100))
+    val volume: StateFlow<Int> = _volume
+    private val _muted = MutableStateFlow(false)
+    val muted: StateFlow<Boolean> = _muted
 
-    fun setVolumeBoost(percent: Int) {
-        val p = percent.coerceIn(100, 200)
-        _volumeBoost.value = p
-        player.setVolumeBoost(p)
+    private val audibleVolume: Int get() = if (_muted.value) 0 else _volume.value
+
+    // Choosing a level also unmutes.
+    fun setVolume(percent: Int) {
+        val p = percent.coerceIn(0, MAX_VOLUME)
+        _volume.value = p
+        _muted.value = false
+        player.setVolume(p)
+        // Not on every step of a drag past 100, where what's kept stays the same.
+        val kept = p.coerceAtMost(100)
+        if (settings.volume.value != kept) settings.setVolume(kept)
+    }
+
+    fun toggleMute() {
+        // At 0 there's nothing to unmute to: back to the video's own level.
+        if (_volume.value == 0) return setVolume(100)
+        _muted.value = !_muted.value
+        player.setVolume(audibleVolume)
     }
 
     // A volume key past the phone's maximum (see MainActivity): `step` more (or less), said
-    // over the video.
-    fun boostVolume(step: Int) {
-        setVolumeBoost(_volumeBoost.value + step)
-        _notice.value = if (_volumeBoost.value == 100) "Volume 100%" else "Volume boost ${_volumeBoost.value}%"
+    // over the video. Stops at 100% on the way past it. Muted, the press only unmutes, and to
+    // no more than 100%, so a boost muted earlier can't come back all at once.
+    fun stepVolume(step: Int) {
+        val from = _volume.value
+        var to = from + step
+        if ((from - 100) * (to - 100) < 0) to = 100
+        if (_muted.value) to = from.coerceAtMost(100)
+        setVolume(to)
+        _notice.value = if (_volume.value > 100) "Volume boost ${_volume.value}%" else "Volume ${_volume.value}%"
+    }
+
+    // A volume key that only changed the phone's volume while Vessel is muted: say why
+    // there's still no sound.
+    fun noteMuted() {
+        _notice.value = "Muted in Vessel"
     }
 
     // --- Notes with Undo ------------------------------------------------------

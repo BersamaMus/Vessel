@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -89,7 +88,7 @@ fun PlaylistsScreen(vm: VesselViewModel, bottomPadding: Dp) {
             EmptyNote("Save videos to a playlist with Save on the watch page, or Save to playlist in a video's menu (a long press).",
                       Modifier.padding(top = 16.dp), icon = AppIcons.playlistPlay)
         LazyVerticalGrid(
-            GridCells.Adaptive(160.dp),
+            CardColumns,
             Modifier.fillMaxSize(),
             state = grid,
             contentPadding = PaddingValues(start = Metrics.pagePadding, end = Metrics.pagePadding, top = 8.dp, bottom = bottomPadding + 24.dp),

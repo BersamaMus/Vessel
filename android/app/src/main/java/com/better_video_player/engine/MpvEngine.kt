@@ -77,7 +77,7 @@ class MpvEngine(context: Context) : VideoEngine, MPVLib.EventObserver {
         // libass needs fonts for subtitles: the phone's own.
         mpv.setOptionString("sub-fonts-dir", "/system/fonts")
         mpv.setOptionString("sub-font", "Roboto")
-        // Room for the volume boost (setVolumeBoost).
+        // Room for volume past 100% (setVolume).
         mpv.setOptionString("volume-max", "200")
         mpv.init()
 
@@ -263,8 +263,8 @@ class MpvEngine(context: Context) : VideoEngine, MPVLib.EventObserver {
         mpv.setPropertyString("video-rotate", picture.rotation.toString())
     }
 
-    override fun setVolumeBoost(percent: Int) {
-        mpv.setPropertyDouble("volume", percent.coerceIn(100, 200).toDouble())
+    override fun setVolume(percent: Int) {
+        mpv.setPropertyDouble("volume", percent.coerceIn(0, 200).toDouble())
     }
 
     override var subtitleDelayMs = 0L

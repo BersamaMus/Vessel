@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -142,6 +143,10 @@ class WatchState {
     // A brief pill at the top of the video saying what just changed.
     var flashText by mutableStateOf("")
     var settingsOpen by mutableStateOf(false)
+    // The volume slider, in place of the time under the video.
+    var volumeOpen by mutableStateOf(false)
+    // A finger is on it: the controls stay meanwhile.
+    var volumeHeld by mutableStateOf(false)
     // The subtitle timing panel (SubtitleTimingPanel), over the top of the video.
     var timingOpen by mutableStateOf(false)
     // A finger is dragging the player, which started out as the mini player or not. Its layout
@@ -209,11 +214,15 @@ fun WatchLayer(vm: VesselViewModel, watch: WatchState, navHeight: Dp) {
     }
 
     // Controls hide after a few seconds of playing untouched.
-    LaunchedEffect(watch.controlsShown, watch.activity, ui.isPlaying, watch.settingsOpen) {
-        if (watch.controlsShown && ui.isPlaying && !watch.settingsOpen) {
+    LaunchedEffect(watch.controlsShown, watch.activity, ui.isPlaying, watch.settingsOpen, watch.volumeHeld) {
+        if (watch.controlsShown && ui.isPlaying && !watch.settingsOpen && !watch.volumeHeld) {
             delay(3000)
             watch.controlsShown = false
         }
+    }
+    // The volume slider goes away with the controls.
+    LaunchedEffect(watch.controlsShown) {
+        if (!watch.controlsShown) watch.volumeOpen = false
     }
     // Skips in quick succession add up on one bubble.
     LaunchedEffect(watch.seekSide, watch.seekTotal) {
@@ -638,6 +647,8 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerControls(
 ) {
     var scrubbing by remember { mutableStateOf<Float?>(null) }
     val picture by vm.picture.collectAsStateWithLifecycle()
+    val volume by vm.volume.collectAsStateWithLifecycle()
+    val muted by vm.muted.collectAsStateWithLifecycle()
     val shown = watch.controlsShown || scrubbing != null || countdown > 0
     val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(200), label = "controls")
     val full = watch.full
@@ -687,17 +698,36 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerControls(
                 }
             }
 
-            // Bottom: the time and full screen; in full screen the seek bar sits above them.
+            // Bottom: the time, volume and full screen; in full screen the seek bar sits above them.
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = bottomInset)) {
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, bottom = if (full) 0.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    val position = scrubbing?.let { it * ui.durationMs } ?: ui.positionMs.toFloat()
-                    Text("${formatTime(position / 1000.0)} / ${formatTime(ui.durationMs / 1000.0)}",
-                         color = Palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    if (!autoplay) {
-                        Text("  •  Autoplay off", color = Palette.textSecondary, fontSize = 12.sp)
+                    val silent = muted || volume == 0
+                    if (watch.volumeOpen) {
+                        val level = if (muted) 0 else volume
+                        // Its share of the row, but no longer than is comfortable on a wide screen.
+                        Box(Modifier.weight(1f)) {
+                            Row(Modifier.widthIn(max = 320.dp).align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
+                                VolumeSlider(level, onChange = { vm.setVolume(it); watch.wake() }, onHeld = { watch.volumeHeld = it },
+                                             modifier = Modifier.weight(1f))
+                                Text("$level%", Modifier.width(44.dp), color = if (level > 100) Palette.boost else Palette.textPrimary,
+                                     fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
+                            }
+                        }
+                    } else {
+                        val position = scrubbing?.let { it * ui.durationMs } ?: ui.positionMs.toFloat()
+                        Text("${formatTime(position / 1000.0)} / ${formatTime(ui.durationMs / 1000.0)}",
+                             color = Palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        if (!autoplay) {
+                            Text("  •  Autoplay off", color = Palette.textSecondary, fontSize = 12.sp)
+                        }
+                        Spacer(Modifier.weight(1f))
                     }
-                    Spacer(Modifier.weight(1f))
+                    // The first tap opens the slider; with it open, the speaker mutes.
+                    IconBtn(if (silent) AppIcons.volumeOff else AppIcons.volume,
+                            onClick = { if (watch.volumeOpen) vm.toggleMute() else watch.volumeOpen = true; watch.wake() },
+                            enabled = shown, tint = if (!silent && volume > 100) Palette.boost else Palette.textPrimary,
+                            contentDescription = if (!watch.volumeOpen) "Volume" else if (silent) "Unmute" else "Mute")
                     IconBtn(if (full) AppIcons.fullscreenExit else AppIcons.fullscreen, onClick = { watch.full = !full; watch.wake() },
                             enabled = shown, contentDescription = "Full screen")
                 }

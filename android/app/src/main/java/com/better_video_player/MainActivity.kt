@@ -23,6 +23,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.Lifecycle
 import com.better_video_player.ui.VesselApp
 import com.better_video_player.ui.VesselTheme
+import com.better_video_player.ui.player.MAX_VOLUME
 
 // Whether the app is showing as a picture-in-picture window (just the video, no controls).
 val LocalInPictureInPicture = staticCompositionLocalOf { false }
@@ -103,9 +104,9 @@ class MainActivity : ComponentActivity() {
         if (!isInPictureInPictureMode && lifecycle.currentState == Lifecycle.State.CREATED) vm.onPictureInPictureClosed()
     }
 
-    // The volume keys, while a video is open: past the phone's maximum, Volume up boosts the
-    // sound (to 200%, as the desktop's volume goes), and Volume down takes the boost off before
-    // the phone's own volume. Otherwise they work as usual.
+    // The volume keys, while a video is open: past the phone's maximum, Volume up raises
+    // Vessel's own volume (to 100%, then boosting to 200%, as the desktop's goes), and Volume
+    // down takes a boost off before the phone's own volume. Otherwise they work as usual.
     private var boostKey = 0
     // When the boost last changed (KeyEvent.eventTime), to pace it while the key is held.
     private var boostedAt = 0L
@@ -116,10 +117,11 @@ class MainActivity : ComponentActivity() {
             if (event.action == KeyEvent.ACTION_DOWN && vm.current.value != null) {
                 val audio = getSystemService(AudioManager::class.java)
                 val atMax = audio.getStreamVolume(AudioManager.STREAM_MUSIC) >= audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                val boost = vm.volumeBoost.value
+                val level = vm.volume.value
+                val muted = vm.muted.value
                 val step = when {
-                    code == KeyEvent.KEYCODE_VOLUME_UP && atMax -> 10
-                    code == KeyEvent.KEYCODE_VOLUME_DOWN && boost > 100 -> -10
+                    code == KeyEvent.KEYCODE_VOLUME_UP && atMax && (muted || level < MAX_VOLUME) -> 10
+                    code == KeyEvent.KEYCODE_VOLUME_DOWN && !muted && level > 100 -> -10
                     else -> 0
                 }
                 if (event.repeatCount > 0) {
@@ -130,18 +132,19 @@ class MainActivity : ComponentActivity() {
                     // repeats (which would take it to 200% in half a second), and stops at the
                     // end of it rather than running on into the phone's own volume.
                     if (step != 0 && event.eventTime - boostedAt >= BOOST_REPEAT_MS) {
-                        vm.boostVolume(step)
+                        vm.stepVolume(step)
                         boostedAt = event.eventTime
                     }
                     return true
                 }
                 if (step != 0) {
-                    vm.boostVolume(step)
+                    vm.stepVolume(step)
                     boostKey = code
                     boostedAt = event.eventTime
                     return true
                 }
                 boostKey = 0
+                if (muted) vm.noteMuted()
             } else if (event.action == KeyEvent.ACTION_UP && boostKey == code) {
                 // Its release too, so the system doesn't act on half a key press.
                 boostKey = 0

@@ -184,8 +184,9 @@ fun VideoCard(video: Video, subtitle: String, modifier: Modifier = Modifier, ext
         Text(video.title, color = Palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
              maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
         if (subtitle.isNotEmpty())
-            Text(subtitle, color = Palette.textSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                 modifier = Modifier.padding(top = 2.dp, bottom = if (extra.isEmpty()) 4.dp else 0.dp))
+            // Two lines on a narrow card, rather than cutting off the time left.
+            Text(subtitle, color = Palette.textSecondary, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                 lineHeight = 17.sp, modifier = Modifier.padding(top = 2.dp, bottom = if (extra.isEmpty()) 4.dp else 0.dp))
         // A quieter line, cut short in the middle so both ends show: where the file is.
         if (extra.isNotEmpty())
             Text(extra, color = Palette.textTertiary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.MiddleEllipsis,

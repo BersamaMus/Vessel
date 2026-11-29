@@ -27,6 +27,11 @@ class AppSettings(context: Context) {
     private val _backgroundPlay = MutableStateFlow(prefs.getBoolean("backgroundPlay", true))
     val backgroundPlay: StateFlow<Boolean> = _backgroundPlay
 
+    // Vessel's own volume (percent, on top of the phone's), kept for next time as on the
+    // desktop. Only up to 100: see VesselViewModel.setVolume.
+    private val _volume = MutableStateFlow(prefs.getInt("volume", 100))
+    val volume: StateFlow<Int> = _volume
+
     // Leaving the app while a video plays shrinks it into a floating window.
     private val _pictureInPicture = MutableStateFlow(prefs.getBoolean("pictureInPicture", true))
     val pictureInPicture: StateFlow<Boolean> = _pictureInPicture
@@ -135,6 +140,11 @@ class AppSettings(context: Context) {
     fun setSkipSeconds(seconds: Int) {
         _skipSeconds.value = seconds
         prefs.edit { putInt("skipSeconds", seconds) }
+    }
+
+    fun setVolume(percent: Int) {
+        _volume.value = percent
+        prefs.edit { putInt("volume", percent) }
     }
 
     fun setAutoplay(on: Boolean) {

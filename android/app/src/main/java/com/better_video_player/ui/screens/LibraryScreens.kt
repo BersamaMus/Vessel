@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -94,7 +95,7 @@ private fun VideoGrid(
     header: (androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit)? = null,
 ) {
     LazyVerticalGrid(
-        GridCells.Adaptive(160.dp),
+        CardColumns,
         Modifier.fillMaxSize(),
         state = state,
         contentPadding = PaddingValues(start = Metrics.pagePadding, end = Metrics.pagePadding, top = 8.dp, bottom = bottomPadding + 24.dp),
@@ -103,6 +104,18 @@ private fun VideoGrid(
     ) {
         header?.invoke(this)
         items(videos, key = { it.key }) { v -> VideoCard(v, subtitle(v)) }
+    }
+}
+
+// The columns of every grid of cards: as many 160 dp cards as fit, but never fewer than two.
+// Many phones are 360 dp wide or less (or are with a larger Display size set), a little short
+// of two such cards, and would show one huge card a row.
+object CardColumns : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
+        val count = maxOf(2, (availableSize + spacing) / (160.dp.roundToPx() + spacing))
+        val width = availableSize - spacing * (count - 1)
+        // The pixels left over from dividing go one each to the first columns.
+        return List(count) { width / count + if (it < width % count) 1 else 0 }
     }
 }
 
@@ -198,7 +211,7 @@ fun VideosScreen(vm: VesselViewModel, bottomPadding: Dp) {
         }
         Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            GridCells.Adaptive(160.dp),
+            CardColumns,
             Modifier.fillMaxSize(),
             state = grid,
             contentPadding = PaddingValues(start = Metrics.pagePadding, end = Metrics.pagePadding, top = 8.dp, bottom = bottomPadding + 24.dp),
@@ -298,7 +311,7 @@ fun LibraryScreen(vm: VesselViewModel, bottomPadding: Dp) {
             EmptyNote("Folders with videos in them show up here.", Modifier.padding(top = 16.dp), icon = AppIcons.folder)
         Box(Modifier.fillMaxSize()) {
             LazyVerticalGrid(
-                GridCells.Adaptive(160.dp),
+                CardColumns,
                 Modifier.fillMaxSize(),
                 state = grid,
                 contentPadding = PaddingValues(start = Metrics.pagePadding, end = Metrics.pagePadding, top = 8.dp, bottom = bottomPadding + 24.dp),

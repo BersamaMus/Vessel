@@ -351,14 +351,18 @@ class ExoEngine(private val context: Context) : VideoEngine {
     override var subtitleDelayMs = 0L
         private set
 
-    // The volume boost: Android's loudness enhancer on the player's sound, made when first
+    // Volume past 100% is Android's loudness enhancer on the player's sound, made when first
     // needed. The audio session is made here, not left to ExoPlayer (which makes its own
     // later, on another thread), so the enhancer can be attached to it right away.
     private val audioSession = context.getSystemService(android.media.AudioManager::class.java).generateAudioSessionId()
         .also { player.setAudioSessionId(it) }
     private var enhancer: android.media.audiofx.LoudnessEnhancer? = null
 
-    override fun setVolumeBoost(percent: Int) {
+    override fun setVolume(percent: Int) {
+        // Up to 100%, the player's own volume, on mpv's curve (cubed), so a level sounds the
+        // same with either engine and on the desktop.
+        val level = percent.coerceIn(0, 100) / 100f
+        player.volume = level * level * level
         val boost = percent.coerceIn(100, 200)
         try {
             if (boost == 100) {
