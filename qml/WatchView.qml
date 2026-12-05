@@ -1138,7 +1138,13 @@ Item {
             anchors.fill: parent
             opacity: watch.controlsShown && watch.miniProgress < 0.2 ? 1 : 0
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 200 } }
+            // Quick to come in, so moving the mouse feels answered at once; slower to go.
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: watch.controlsShown ? 90 : 200
+                    easing.type: watch.controlsShown ? Easing.OutCubic : Easing.Linear
+                }
+            }
 
             Rectangle {
                 anchors.top: parent.top

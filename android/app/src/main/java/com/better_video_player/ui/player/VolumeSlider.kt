@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -32,13 +33,12 @@ const val MAX_VOLUME = 200
 // sound is amplified (and may distort), and that part is orange. Sticks to 100% when dragged
 // close to it.
 //
-// It takes the finger as soon as it touches: the video around it swipes to seek, minimize and
+// It takes the finger as soon as it touches: the video around it swipes to minimize and
 // leave full screen, which a slightly slanted drag would otherwise set off. `onHeld` says
 // while a finger is on it, so the controls aren't hidden from under it.
 @Composable
 fun VolumeSlider(volume: Int, onChange: (Int) -> Unit, onHeld: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val change by rememberUpdatedState(onChange)
-    val held by rememberUpdatedState(onHeld)
     Box(
         modifier
             .height(40.dp)
@@ -52,24 +52,7 @@ fun VolumeSlider(volume: Int, onChange: (Int) -> Unit, onHeld: (Boolean) -> Unit
                     true
                 }
             }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    down.consume()
-                    held(true)
-                    try {
-                        change(volumeAt(down.position.x, size.width, 8.dp.toPx()))
-                        while (true) {
-                            val finger = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                            finger.consume()
-                            if (!finger.pressed) break
-                            change(volumeAt(finger.position.x, size.width, 8.dp.toPx()))
-                        }
-                    } finally {
-                        held(false)
-                    }
-                }
-            }
+            .sliderTouch(onHeld) { x, width -> change(volumeAt(x, width, 8.dp.toPx())) }
     ) {
         // Inset by the thumb's size, so it isn't cut off at either end.
         Canvas(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
@@ -93,3 +76,63 @@ private fun volumeAt(x: Float, width: Int, inset: Float): Int {
     val volume = (fraction * MAX_VOLUME).roundToInt()
     return if (abs(volume - 100) < 5) 100 else volume
 }
+
+// The screen's brightness for Vessel, 0.01 to 1, drawn as the volume slider is (without the
+// boost). Same touch handling, so a drag on it never moves the video.
+@Composable
+fun BrightnessSlider(level: Float, onChange: (Float) -> Unit, onHeld: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val change by rememberUpdatedState(onChange)
+    Box(
+        modifier
+            .height(40.dp)
+            .semantics {
+                contentDescription = "Brightness"
+                stateDescription = "${(level * 100).roundToInt()} percent"
+                progressBarRangeInfo = ProgressBarRangeInfo(level, 0f..1f, 19)
+                setProgress { target ->
+                    change(target.coerceIn(0.01f, 1f))
+                    true
+                }
+            }
+            .sliderTouch(onHeld) { x, width ->
+                val inset = 8.dp.toPx()
+                change(((x - inset) / (width - inset * 2).coerceAtLeast(1f)).coerceIn(0.01f, 1f))
+            }
+    ) {
+        Canvas(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+            val h = 4.dp.toPx()
+            val y = size.height / 2 - h / 2
+            val r = CornerRadius(h / 2)
+            val at = size.width * level
+            drawRoundRect(Palette.track, Offset(0f, y), Size(size.width, h), r)
+            drawRoundRect(Palette.accent, Offset(0f, y), Size(at, h), r)
+            drawCircle(Palette.accent, 7.dp.toPx(), Offset(at, size.height / 2))
+        }
+    }
+}
+
+// Takes the finger as soon as it touches, and says where it is along the slider (`at` gets the
+// x position and the slider's width) until it lifts. `onHeld` says while a finger is on it.
+private fun Modifier.sliderTouch(onHeld: (Boolean) -> Unit, at: androidx.compose.ui.unit.Density.(Float, Int) -> Unit): Modifier =
+    composed {
+        val held by rememberUpdatedState(onHeld)
+        val move by rememberUpdatedState(at)
+        pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                down.consume()
+                held(true)
+                try {
+                    move(down.position.x, size.width)
+                    while (true) {
+                        val finger = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        finger.consume()
+                        if (!finger.pressed) break
+                        move(finger.position.x, size.width)
+                    }
+                } finally {
+                    held(false)
+                }
+            }
+        }
+    }

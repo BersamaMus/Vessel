@@ -288,14 +288,20 @@ when the video was added to the phone. Where they work differently:
 - **The player's settings** (the gear on the video) hold what the desktop's controls bar and
   More menu do: speed, audio track, subtitles (with **Timing**), **Picture** (Fill the screen,
   Rotate 90°, aspect ratio), **Save to playlist**, repeat and autoplay. **Save** and **More**
-  are also under the title on the watch page. Dragging the seek bar (or swiping the video
-  sideways in full screen) shows the frame there: the keyframe nearest it, so quick rather than
-  exact. A video only mpv can play shows just the time.
+  are also under the title on the watch page. Dragging the seek bar shows the frame there:
+  the keyframe nearest it, so quick rather than exact. A video only mpv can play shows just the time.
+- **Swipes on the video:** up for full screen (the video grows with your finger, and the rest of
+  the way when you let go), down for the mini player, and down again to leave full screen.
+- **Brightness:** the sun button beside the speaker opens a slider in place of the time, with
+  **Reset** to go back to the phone's own brightness. It's a button, not a swipe as in VLC, so
+  it can't be changed by accident. It changes only Vessel's screen, never the phone's setting:
+  the mini player and other apps keep the phone's brightness, and closing the video resets it.
 - **Volume:** Vessel has its own level on top of the phone's, as on the desktop: the speaker
   button on the video opens a slider from 0 to 200% (orange past 100%, where the sound is
-  amplified), and with it open the speaker mutes. The phone's volume keys work as usual; past
-  the phone's maximum, Volume up raises Vessel's level in 10% steps, on into the boost
-  ("Volume boost 150%"), and Volume down takes a boost off before the phone's own volume.
+  amplified, as much as on the desktop), and with it open the speaker mutes. The phone's
+  volume keys work as usual; past the phone's maximum, Volume up raises Vessel's level in 10%
+  steps, on into the boost ("Volume boost 150%"), and Volume down takes a boost off before the
+  phone's own volume.
   Holding a key steps a few times a second; this starts only with a fresh press of Volume up
   once the phone is at its maximum. Muted, that press only unmutes, to no more than 100%.
   The level is remembered up to 100%; a boost lasts until Vessel is closed.

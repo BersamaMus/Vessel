@@ -9,10 +9,12 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.view.OrientationEventListener
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -22,7 +24,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -57,7 +59,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -72,6 +73,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -129,6 +133,9 @@ class WatchState {
     // 0 = watch page, 1 = mini player; follows the finger while swiping.
     val mini = Animatable(0f)
     var full by mutableStateOf(false)
+    // 0 = where the video sits on the page, 1 = filling the screen. Follows `full` with an
+    // animation, and the finger while the video is swiped up into full screen (or down out of it).
+    val fullProgress = Animatable(0f)
     // The mini player swiped sideways, in pixels: it follows the finger, fading.
     var dismissX by mutableFloatStateOf(0f)
     var controlsShown by mutableStateOf(true)
@@ -137,15 +144,17 @@ class WatchState {
     // The skip in progress: which side (-1 back, 1 forward), and how far so far.
     var seekSide by mutableIntStateOf(0)
     var seekTotal by mutableIntStateOf(0)
-    // A sideways swipe on the video, seeking: where it started and where it's going (ms; -1 when none).
-    var swipeFromMs by mutableLongStateOf(-1L)
-    var swipeToMs by mutableLongStateOf(-1L)
+    // The screen's brightness for Vessel's window while the video is open (not the mini player),
+    // 0.01 to 1, set with the sun button; -1 leaves it to the phone. A button rather than a
+    // swipe, as in VLC, so it can't be changed by accident.
+    var brightness by mutableFloatStateOf(-1f)
     // A brief pill at the top of the video saying what just changed.
     var flashText by mutableStateOf("")
     var settingsOpen by mutableStateOf(false)
-    // The volume slider, in place of the time under the video.
+    // The volume or brightness slider, in place of the time under the video (one at a time).
     var volumeOpen by mutableStateOf(false)
-    // A finger is on it: the controls stay meanwhile.
+    var brightnessOpen by mutableStateOf(false)
+    // A finger is on one of them: the controls stay meanwhile.
     var volumeHeld by mutableStateOf(false)
     // The subtitle timing panel (SubtitleTimingPanel), over the top of the video.
     var timingOpen by mutableStateOf(false)
@@ -171,15 +180,13 @@ class WatchState {
 }
 
 private val MiniHeight = 64.dp
-// How far a swipe across the whole video seeks.
-private const val SwipeSeekMsPerWidth = 90_000L
 
 // The player, laid over the whole app, as on the desktop and in YouTube's app. One video
 // moves smoothly between the watch page (video on top, its details, the rest of its folder
 // and more videos below), the mini player above the tabs, and full screen.
-// Swipe the video down for the mini player and up for full screen; swipe the mini player up
-// (or tap it) to bring the watch page back, and down or sideways to close it.
-// Swipe the video sideways to seek.
+// Swipe the video down for the mini player and up for full screen (it grows with the finger);
+// swipe the mini player up (or tap it) to bring the watch page back, and down or sideways to
+// close it.
 @Composable
 fun WatchLayer(vm: VesselViewModel, watch: WatchState, navHeight: Dp) {
     val video = vm.current.collectAsStateWithLifecycle().value ?: return
@@ -208,7 +215,6 @@ fun WatchLayer(vm: VesselViewModel, watch: WatchState, navHeight: Dp) {
     LaunchedEffect(video.key) {
         watch.dismissX = 0f
         watch.timingOpen = false
-        endSwipeSeek(vm, watch, land = false)
         watch.wake()
         if (!watch.full) watch.expand()
     }
@@ -222,7 +228,10 @@ fun WatchLayer(vm: VesselViewModel, watch: WatchState, navHeight: Dp) {
     }
     // The volume slider goes away with the controls.
     LaunchedEffect(watch.controlsShown) {
-        if (!watch.controlsShown) watch.volumeOpen = false
+        if (!watch.controlsShown) {
+            watch.volumeOpen = false
+            watch.brightnessOpen = false
+        }
     }
     // Skips in quick succession add up on one bubble.
     LaunchedEffect(watch.seekSide, watch.seekTotal) {
@@ -263,17 +272,31 @@ fun WatchLayer(vm: VesselViewModel, watch: WatchState, navHeight: Dp) {
     DisposableEffect(Unit) {
         onDispose {
             (activity as? MainActivity)?.updatePictureInPicture(false, 0, 0, null)
-            endSwipeSeek(vm, watch, land = false)
         }
     }
 
+    // However full screen was entered or left (a swipe, the button, a double tap, turning the
+    // phone, Back), the video grows into it or shrinks back onto the page, from wherever a
+    // swipe left it.
+    LaunchedEffect(watch.full) {
+        watch.fullProgress.animateTo(if (watch.full) 1f else 0f, tween(300, easing = FastOutSlowInEasing))
+    }
+
     FullScreenEffect(activity, watch.full, portraitVideo)
+    ScreenBrightnessEffect(activity, if (!watch.isMini && !pip) watch.brightness else -1f)
     RotateToFullScreen(activity, watch, enabled = !watch.isMini && !portraitVideo && !pip)
 
     BackHandler(enabled = watch.full) { watch.full = false }
     BackHandler(enabled = !watch.full && !watch.isMini) { scope.launch { watch.minimize() } }
     // Back closes the timing panel first (the handler declared last is asked first).
     BackHandler(enabled = watch.timingOpen && !watch.isMini) { watch.timingOpen = false }
+
+    // However the video closes (the close button, swiping the mini player away, deleting the
+    // video that's playing), the next one starts at the phone's own brightness again. This
+    // part of the player leaves the screen whenever there's no video, so that's the moment.
+    DisposableEffect(Unit) {
+        onDispose { watch.brightness = -1f }
+    }
 
     fun close() {
         vm.close()
@@ -306,36 +329,29 @@ fun WatchLayer(vm: VesselViewModel, watch: WatchState, navHeight: Dp) {
         val dragRange = (miniRect.top - watchRect.top).coerceAtLeast(1f)
         val p = watch.mini.value
 
-        fun videoRect(): Rect =
-            if (watch.full || pip) Rect(0f, 0f, w, h)
-            else lerp(watchRect, miniRect, watch.mini.value).translate(watch.dismissX, 0f)
+        // How far a swipe up (or down, in full screen) goes from the page to filling the screen.
+        val fullRange = h * 0.4f
 
-        // A sideways swipe on the video seeks, following the finger: the video's width is 90 seconds.
-        fun swipeSeek(dx: Float) {
-            val duration = ui.durationMs
-            if (duration <= 0) return
-            if (watch.swipeFromMs < 0) {
-                watch.swipeFromMs = engine.positionMs
-                watch.controlsShown = false
-                vm.setScrubbing(true)
-            }
-            val offset = (dx / w * SwipeSeekMsPerWidth).toLong() / 1000 * 1000
-            val target = (watch.swipeFromMs + offset).coerceIn(0, duration)
-            if (target != watch.swipeToMs) {
-                watch.swipeToMs = target
-                vm.seekTo(target)
-            }
-        }
+        // A phone held sideways in full screen has no page to shrink back onto: the page only
+        // comes back once full screen ends and the screen turns upright again. Until then a
+        // swipe down shrinks the video towards the middle, over black, rather than onto a
+        // stretched sideways page. (Not in split screen, where the window can be wide anyway.)
+        val pageTurnsUpright = activity != null && MainActivity.isPhone(activity) && w > h && !activity.isInMultiWindowMode
+        val shrunkRect = Rect(w * 0.2f, h * 0.2f, w * 0.8f, h * 0.8f)
+
+        // On the page (or between it and the mini player), grown towards the whole screen as
+        // far as fullProgress says.
+        fun videoRect(): Rect =
+            if (pip) Rect(0f, 0f, w, h)
+            else lerp(
+                if (pageTurnsUpright) shrunkRect else lerp(watchRect, miniRect, watch.mini.value).translate(watch.dismissX, 0f),
+                Rect(0f, 0f, w, h), watch.fullProgress.value,
+            )
 
         // Called when a swipe on the video (or the mini player) ends.
         fun finishSwipe(axis: Int, delta: Offset, velocity: Offset, startMini: Float) {
             val far = with(density) { 60.dp.toPx() }
             val fast = with(density) { 900.dp.toPx() }
-            if (watch.swipeFromMs >= 0) {
-                endSwipeSeek(vm, watch)
-                ui.update()
-                return
-            }
             scope.launch {
                 when {
                     axis == 1 && startMini > 0.5f && !watch.full -> {
@@ -350,13 +366,19 @@ fun WatchLayer(vm: VesselViewModel, watch: WatchState, navHeight: Dp) {
                         }
                     }
                     axis != 2 -> {}
-                    watch.full -> if (delta.y > far) watch.full = false
-                    startMini < 0.5f && delta.y < -far -> {
+                    // Out of full screen (the animation follows `full`), or back to filling it.
+                    watch.full ->
+                        if (delta.y > far || velocity.y > fast) watch.full = false
+                        else watch.fullProgress.animateTo(1f, tween(200))
+                    startMini < 0.5f && (delta.y < -far || velocity.y < -fast) -> {
                         watch.mini.snapTo(0f)
                         watch.full = true
                     }
-                    startMini < 0.5f ->
+                    startMini < 0.5f -> {
+                        // Pulled up a little, not far enough: settle back onto the page.
+                        if (watch.fullProgress.value > 0f) launch { watch.fullProgress.animateTo(0f, tween(200)) }
                         if (watch.mini.value > 0.3f || velocity.y > fast) watch.minimize() else watch.expand()
+                    }
                     delta.y > far * 0.8f -> close()
                     else -> if (watch.mini.value < 0.8f || velocity.y < -fast) watch.expand() else watch.minimize()
                 }
@@ -364,14 +386,24 @@ fun WatchLayer(vm: VesselViewModel, watch: WatchState, navHeight: Dp) {
         }
 
         // Swipes, followed in window coordinates since the video moves under the finger.
+        // Sideways swipes only move the mini player (to close it); on the video they do nothing.
         val swipeModifier = Modifier.swipes(watch, onSwipe = { axis, delta, startMini ->
-            if (axis == 2 && !watch.full) scope.launch { watch.mini.snapTo((startMini + delta.y / dragRange).coerceIn(0f, 1f)) }
-            if (axis == 1 && startMini > 0.5f && !watch.full) watch.dismissX = delta.x
-            if (axis == 1 && (startMini < 0.5f || watch.full)) swipeSeek(delta.x)
+            when {
+                axis == 1 -> if (startMini > 0.5f && !watch.full) watch.dismissX = delta.x
+                // Down in full screen: the video shrinks back towards its place on the page.
+                watch.full -> scope.launch { watch.fullProgress.snapTo(1f - (delta.y / fullRange).coerceIn(0f, 1f)) }
+                else -> scope.launch {
+                    watch.mini.snapTo((startMini + delta.y / dragRange).coerceIn(0f, 1f))
+                    // Up from the watch page: the video grows towards full screen under the finger.
+                    if (startMini < 0.5f) watch.fullProgress.snapTo((-delta.y / fullRange).coerceIn(0f, 1f))
+                }
+            }
         }, onEnd = ::finishSwipe)
 
         // --- The watch page ----------------------------------------------------
-        if (!watch.full && !pip && p < 1f) {
+        // Still drawn while the video grows into full screen or shrinks out of it, under the
+        // black that fades in behind the video.
+        if (!pip && !pageTurnsUpright && p < 1f && watch.fullProgress.value < 1f) {
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer { alpha = 1f - watch.mini.value }
@@ -388,7 +420,14 @@ fun WatchLayer(vm: VesselViewModel, watch: WatchState, navHeight: Dp) {
                     },
             )
         }
-        if (watch.full || pip) Box(Modifier.fillMaxSize().background(Color.Black).blockTouches())
+        if (pip || pageTurnsUpright || watch.fullProgress.value > 0f) {
+            Box(
+                Modifier.fillMaxSize()
+                    .graphicsLayer { alpha = if (pip || pageTurnsUpright) 1f else watch.fullProgress.value }
+                    .background(Color.Black)
+                    .then(if (watch.full || pip || pageTurnsUpright) Modifier.blockTouches() else Modifier)
+            )
+        }
 
         // --- The mini player's bar ----------------------------------------------
         if (!watch.full && !pip && (p > 0.5f || watch.miniLayout)) {
@@ -434,15 +473,24 @@ fun WatchLayer(vm: VesselViewModel, watch: WatchState, navHeight: Dp) {
                     if (watch.miniLayout || pip) Modifier
                     // Keyed on the engine too: seekBy reads it, and mpv may take over from ExoPlayer.
                     else swipeModifier.pointerInput(watch.full, skipSeconds, engine) {
-                        detectTapGestures(
+                        // -1 for the left side (a double tap skips back), 1 for the right, 0 the middle.
+                        fun sideOf(offset: Offset) =
+                            if (offset.x < size.width * 0.35f) -1 else if (offset.x > size.width * 0.65f) 1 else 0
+                        detectQuickTaps(
+                            // On the sides a double tap skips, and is far more likely than in the
+                            // middle: wait to see, so a skip doesn't flash the controls or close
+                            // the timing panel. Not while a skip is going on, where each tap skips.
+                            waitForSecond = { offset -> sideOf(offset).let { it != 0 && it != watch.seekSide } },
                             onTap = { offset ->
-                                // Still tapping on one side after a double tap: keep skipping.
-                                val side = if (offset.x < size.width * 0.35f) -1 else if (offset.x > size.width * 0.65f) 1 else 0
-                                if (watch.seekSide != 0 && side == watch.seekSide) seekBy(side)
-                                // A tap beside the timing panel closes it, as beside a menu.
-                                else if (watch.timingOpen) watch.timingOpen = false
-                                else if (watch.controlsShown) watch.controlsShown = false
-                                else watch.wake()
+                                val side = sideOf(offset)
+                                when {
+                                    // Still tapping on one side after a double tap: keep skipping.
+                                    watch.seekSide != 0 && side == watch.seekSide -> { seekBy(side); null }
+                                    // A tap beside the timing panel closes it, as beside a menu.
+                                    watch.timingOpen -> { watch.timingOpen = false; { watch.timingOpen = true } }
+                                    watch.controlsShown -> { watch.controlsShown = false; { watch.controlsShown = true } }
+                                    else -> { watch.wake(); { watch.controlsShown = false } }
+                                }
                             },
                             onDoubleTap = { offset ->
                                 when {
@@ -466,7 +514,6 @@ fun WatchLayer(vm: VesselViewModel, watch: WatchState, navHeight: Dp) {
             if (!watch.isMini && !pip) {
                 SeekBubble(watch, side = -1)
                 SeekBubble(watch, side = 1)
-                if (watch.swipeToMs >= 0) SwipeSeekPill(watch, ui.durationMs, seekPreview, Modifier.align(Alignment.Center))
                 PlayerControls(vm, watch, ui, queue, countdown, autoplay, video, hasError = error != null, seekPreview,
                                onMinimize = { scope.launch { watch.minimize() } })
                 foundSubtitles?.takeIf { it.videoKey == video.key }?.let { offer ->
@@ -583,32 +630,38 @@ private fun androidx.compose.foundation.layout.BoxScope.SeekBubble(watch: WatchS
     }
 }
 
-// A sideways swipe's seek is over: land where it was going (if anywhere yet), unless the
-// video changed or closed under it.
-private fun endSwipeSeek(vm: VesselViewModel, watch: WatchState, land: Boolean = true) {
-    if (watch.swipeFromMs < 0) return
-    vm.setScrubbing(false)
-    if (land && watch.swipeToMs >= 0) vm.seekTo(watch.swipeToMs)
-    watch.swipeFromMs = -1
-    watch.swipeToMs = -1
+// The phone's own brightness, 0 to 1, where the slider starts before Vessel has a level of its
+// own, and goes back to after Reset. Null with automatic brightness on: the saved setting then
+// isn't what the screen shows, so there's no honest number to give.
+// The setting doesn't run 0 to 255 everywhere: Xiaomi's goes to 2047 or 4095, for one. Android
+// keeps each phone's top value in a system resource, read here, with 255 when it can't be found.
+private fun phoneBrightness(activity: Activity?): Float? {
+    val resolver = activity?.contentResolver ?: return null
+    val auto = Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) ==
+        Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+    if (auto) return null
+    val system = Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS, -1)
+    if (system < 0) return null
+    val res = android.content.res.Resources.getSystem()
+    @android.annotation.SuppressLint("DiscouragedApi")
+    val id = res.getIdentifier("config_screenBrightnessSettingMaximum", "integer", "android")
+    val max = (if (id != 0) runCatching { res.getInteger(id) }.getOrNull() else null)?.takeIf { it > 0 } ?: 255
+    return (system.toFloat() / max).coerceIn(0.01f, 1f)
 }
 
-// While swiping sideways to seek: how far, and where that lands ("+0:15", "12:34 / 45:00").
+// Vessel's window at `level` brightness (0 to 1), or at the phone's own when -1. Only the
+// window's setting changes, never the phone's, so it needs no permission and comes undone by
+// itself when Vessel is left; the mini player hands it back to the phone too.
 @Composable
-private fun SwipeSeekPill(watch: WatchState, durationMs: Long, preview: SeekPreview, modifier: Modifier) {
-    val diff = (watch.swipeToMs - watch.swipeFromMs) / 1000.0
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        // The frame it lands on, in full screen (on the watch page there's no room for it).
-        if (watch.full)
-            SeekPreviewBubble(preview, watch.swipeToMs, durationMs, Modifier.padding(bottom = 8.dp), width = 200.dp, showTime = false)
-        Column(
-            Modifier.background(Palette.badge, RoundedCornerShape(16.dp)).padding(horizontal = 18.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text((if (diff < 0) "-" else "+") + formatTime(abs(diff)), color = Palette.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("${formatTime(watch.swipeToMs / 1000.0)} / ${formatTime(durationMs / 1000.0)}", color = Palette.textSecondary, fontSize = 13.sp)
+private fun ScreenBrightnessEffect(activity: Activity?, level: Float) {
+    if (activity == null) return
+    DisposableEffect(level) {
+        fun apply(value: Float) {
+            val window = activity.window
+            window.attributes = window.attributes.apply { screenBrightness = value }
         }
+        apply(if (level >= 0f) level else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
+        onDispose { apply(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) }
     }
 }
 
@@ -649,8 +702,10 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerControls(
     val picture by vm.picture.collectAsStateWithLifecycle()
     val volume by vm.volume.collectAsStateWithLifecycle()
     val muted by vm.muted.collectAsStateWithLifecycle()
+    val activity = LocalActivity.current
     val shown = watch.controlsShown || scrubbing != null || countdown > 0
-    val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(200), label = "controls")
+    // Quick to come in, so a tap feels answered at once; slower to go, so it isn't abrupt.
+    val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(if (shown) 90 else 200), label = "controls")
     val full = watch.full
     val bottomInset = if (full) 12.dp else 0.dp
 
@@ -703,7 +758,22 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerControls(
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, bottom = if (full) 0.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     val silent = muted || volume == 0
-                    if (watch.volumeOpen) {
+                    if (watch.brightnessOpen) {
+                        // Null: the phone sets it by itself (automatic brightness), so no number yet.
+                        val known = if (watch.brightness >= 0f) watch.brightness else phoneBrightness(activity)
+                        val level = known ?: 0.5f
+                        Box(Modifier.weight(1f)) {
+                            Row(Modifier.widthIn(max = 360.dp).align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
+                                BrightnessSlider(level, onChange = { watch.brightness = it; watch.wake() }, onHeld = { watch.volumeHeld = it },
+                                                 modifier = Modifier.weight(1f))
+                                Text(known?.let { "${(it * 100).roundToInt()}%" } ?: "Auto", Modifier.width(44.dp), color = Palette.textPrimary,
+                                     fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
+                                // Back to the phone's own brightness (only once Vessel has its own).
+                                if (watch.brightness >= 0f)
+                                    TextAction("Reset", { watch.brightness = -1f; watch.wake() })
+                            }
+                        }
+                    } else if (watch.volumeOpen) {
                         val level = if (muted) 0 else volume
                         // Its share of the row, but no longer than is comfortable on a wide screen.
                         Box(Modifier.weight(1f)) {
@@ -723,9 +793,18 @@ private fun androidx.compose.foundation.layout.BoxScope.PlayerControls(
                         }
                         Spacer(Modifier.weight(1f))
                     }
+                    // Opens the brightness slider, or closes it again.
+                    IconBtn(AppIcons.brightness,
+                            onClick = { watch.brightnessOpen = !watch.brightnessOpen; watch.volumeOpen = false; watch.wake() },
+                            enabled = shown, tint = if (watch.brightness >= 0f) Palette.accent else Palette.textPrimary,
+                            contentDescription = "Brightness")
                     // The first tap opens the slider; with it open, the speaker mutes.
                     IconBtn(if (silent) AppIcons.volumeOff else AppIcons.volume,
-                            onClick = { if (watch.volumeOpen) vm.toggleMute() else watch.volumeOpen = true; watch.wake() },
+                            onClick = {
+                                if (watch.volumeOpen) vm.toggleMute() else watch.volumeOpen = true
+                                watch.brightnessOpen = false
+                                watch.wake()
+                            },
                             enabled = shown, tint = if (!silent && volume > 100) Palette.boost else Palette.textPrimary,
                             contentDescription = if (!watch.volumeOpen) "Volume" else if (silent) "Unmute" else "Mute")
                     IconBtn(if (full) AppIcons.fullscreenExit else AppIcons.fullscreen, onClick = { watch.full = !full; watch.wake() },
@@ -912,6 +991,47 @@ private fun QueueHeader(queue: Queue, open: Boolean, onToggle: () -> Unit) {
             AppIcon(AppIcons.expandMore, Modifier.graphicsLayer { rotationZ = if (open) 180f else 0f }.padding(8.dp), tint = Palette.textSecondary)
         }
     }
+}
+
+// Like detectTapGestures, but a single tap can act the moment the finger lifts. detectTapGestures
+// holds every tap back for about 300 ms to see whether a second one follows, which made the
+// controls feel slow to appear. Where `waitForSecond` says a double tap is likely, the tap waits
+// as before; elsewhere it's handled at once, and if a second tap does follow, what the first one
+// did (the undo `onTap` hands back) is put back before the double tap is reported.
+private suspend fun PointerInputScope.detectQuickTaps(
+    waitForSecond: (Offset) -> Boolean,
+    onTap: (Offset) -> (() -> Unit)?,
+    onDoubleTap: (Offset) -> Unit,
+) = awaitEachGesture {
+    awaitFirstDown()
+    // Null when a swipe took the gesture over (it consumes the movement), a button under the
+    // finger took the tap, or the finger left.
+    val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+    up.consume()
+    val waiting = waitForSecond(up.position)
+    val undo = if (waiting) null else onTap(up.position)
+    // The second tap is read before the controls over the video get it (the Initial pass), and
+    // its lift is consumed there: the first tap may just have shown them, and the second one
+    // belongs to the double tap, not to whichever button is now under the finger.
+    val second = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+    }
+    val secondUp = second?.let { down ->
+        while (true) {
+            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+            // Moved too far: a swipe, not a tap.
+            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+            if (change.changedToUp()) return@let change
+        }
+        null
+    }
+    if (second == null || secondUp == null) {
+        if (waiting) onTap(up.position)
+        return@awaitEachGesture
+    }
+    secondUp.consume()
+    undo?.invoke()
+    onDoubleTap(second.position)
 }
 
 // Full screen: the system bars hide, and a landscape video turns the screen sideways.

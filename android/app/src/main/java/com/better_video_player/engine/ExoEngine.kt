@@ -370,8 +370,10 @@ class ExoEngine(private val context: Context) : VideoEngine {
                 return
             }
             val e = enhancer ?: android.media.audiofx.LoudnessEnhancer(audioSession).also { enhancer = it }
-            // As a gain in millibels: 200% is about +6 dB.
-            e.setTargetGain((2000 * kotlin.math.log10(boost / 100.0)).toInt())
+            // As a gain in millibels, on the same cubed curve as below 100% (and as mpv boosts):
+            // 150% is about +10.6 dB and 200% about +18 dB. It used to be +6 dB at 200%, which the
+            // enhancer's limiter mostly swallowed on loud films, so the boost was hard to hear.
+            e.setTargetGain((6000 * kotlin.math.log10(boost / 100.0)).toInt())
             e.enabled = true
         } catch (e: RuntimeException) {
             // Some phones don't offer the effect: the sound just isn't boosted.
